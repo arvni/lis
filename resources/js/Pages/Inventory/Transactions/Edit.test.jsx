@@ -96,4 +96,21 @@ describe('editing an approved transaction', () => {
         expect(screen.getByDisplayValue('Acme')).toBeInTheDocument();
         await waitFor(() => expect(screen.getByDisplayValue('Fridge 1')).toBeInTheDocument());
     });
+
+    it('shows the unit price an approved export line was charged at', async () => {
+        // 2 boxes of 100 taken out for 12 OMR: 6 a box.
+        pageProps = {
+            transaction: transaction('EXPORT', {
+                quantity_base_units: '200.000000',
+                total_price: '12.0000',
+            }),
+            stores: [{ id: 1, name: 'Main' }],
+        };
+
+        render(<TransactionEdit />);
+
+        expect(screen.getByLabelText(/Unit Price \(OMR per Box\)/)).toHaveValue('6.000');
+        expect(screen.getByLabelText(/Line Total/)).toHaveValue('12.000');
+        await waitFor(() => expect(axios.get).toHaveBeenCalled());
+    });
 });

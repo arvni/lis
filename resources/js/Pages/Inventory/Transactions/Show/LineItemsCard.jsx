@@ -14,6 +14,14 @@ import {
 const money = (value) =>
     value ? Number(value).toLocaleString(undefined, { minimumFractionDigits: 2 }) : '—';
 
+// Outgoing lines have no typed price; their cost was worked out from the lots
+// they drew on, so the unit price is that cost per entered unit.
+const unitPrice = (line) =>
+    line.unit_price ??
+    (Number(line.total_price) > 0 && Number(line.quantity) > 0
+        ? Number(line.total_price) / Number(line.quantity)
+        : null);
+
 const LineItemsCard = ({ transaction }) => (
     <Card>
         <CardHeader
@@ -89,7 +97,7 @@ const LineItemsCard = ({ transaction }) => (
                                 </Typography>
                             </TableCell>
                             <TableCell>{line.unit?.name}</TableCell>
-                            <TableCell align="right">{money(line.unit_price)}</TableCell>
+                            <TableCell align="right">{money(unitPrice(line))}</TableCell>
                             <TableCell align="right">{money(line.total_price)}</TableCell>
                         </TableRow>
                     ))}

@@ -148,7 +148,7 @@ class StockLotRepository
                     ->orWhere('brand', 'like', "%{$search}%");
             }))
             ->orderBy('received_date')
-            ->get(['id', 'lot_number', 'brand', 'barcode', 'expiry_date', 'quantity_base_units', 'store_id', 'store_location_id', 'status']);
+            ->get(['id', 'lot_number', 'brand', 'barcode', 'expiry_date', 'quantity_base_units', 'unit_price_base', 'store_id', 'store_location_id', 'status']);
     }
 
     /**

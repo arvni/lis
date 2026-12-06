@@ -28,8 +28,34 @@ export const toPayloadLine = ({
     _lot,
     _barcode_locked,
     _lots_from_scan,
+    _cost_per_base,
+    _conversion,
     ...rest
 }) => rest;
+
+const positive = (value) => (Number(value) > 0 ? Number(value) : null);
+
+/**
+ * Price of one entered unit (a box, say) on a line. An entry carries the price
+ * it was bought at. Outgoing stock is priced from the lots it draws on: what
+ * was charged when it was approved, or else the cost of the lot picked.
+ */
+export const lineUnitPrice = (line, isEntry) => {
+    if (isEntry) {
+        return line.unit_price === '' || line.unit_price == null ? null : Number(line.unit_price);
+    }
+
+    const perBase = positive(line._lot?.unit_price_base) ?? positive(line._cost_per_base);
+    const conversion = positive(line._unit?.conversion_to_base) ?? positive(line._conversion) ?? 1;
+
+    return perBase === null ? null : perBase * conversion;
+};
+
+export const lineAmount = (line, isEntry) => {
+    const price = lineUnitPrice(line, isEntry);
+
+    return price === null ? null : price * (Number(line.quantity) || 0);
+};
 
 const lineFromSource = (line) => ({
     _item: line.item ?? null,
@@ -85,4 +111,14 @@ export const lineFromExisting = (line) => ({
     unit_price: line.unit_price ?? '',
     store_location_id: line.store_location_id ?? null,
     notes: line.notes ?? '',
+    // An approved outgoing line knows what its stock cost, and how many base
+    // units one of its units holds (the saved unit has no conversion on it).
+    _cost_per_base:
+        Number(line.total_price) > 0 && Number(line.quantity_base_units) > 0
+            ? Number(line.total_price) / Number(line.quantity_base_units)
+            : null,
+    _conversion:
+        Number(line.quantity) > 0 && Number(line.quantity_base_units) > 0
+            ? Number(line.quantity_base_units) / Number(line.quantity)
+            : null,
 });
