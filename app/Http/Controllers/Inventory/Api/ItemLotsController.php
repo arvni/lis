@@ -26,6 +26,8 @@ class ItemLotsController extends Controller
             'barcode'             => $lot->barcode,
             'expiry_date'         => $lot->expiry_date?->format('Y-m-d'),
             'quantity_base_units' => $lot->quantity_base_units,
+            // What one base unit of this lot cost, so an outgoing line can show its price.
+            'unit_price_base'     => $lot->unit_price_base,
             'store_id'            => $lot->store_id,
             'store_location_id'   => $lot->store_location_id,
             'is_expired'          => $lot->isExpired(),

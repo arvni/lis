@@ -24,6 +24,7 @@ import BarcodeInput from '@/Pages/Inventory/Components/BarcodeInput';
 import BrandInput from '@/Pages/Inventory/Components/BrandInput';
 import FifoPreview from '@/Pages/Inventory/Components/FifoPreview';
 import { formatMoney } from '@/Pages/Inventory/PurchaseRequests/Print/format';
+import { lineAmount, lineUnitPrice } from './helpers';
 
 const LineItemCard = ({
     line,
@@ -50,6 +51,9 @@ const LineItemCard = ({
     const forcedExpired = transactionType === 'EXPIRED_REMOVAL';
     const isExpiredLine = forcedExpired || !!line.is_expired;
     const showExpiredToggle = usesExistingLots;
+    const unitName = line._unit?.name ?? 'unit';
+    const unitPrice = lineUnitPrice(line, isEntry);
+    const amount = lineAmount(line, isEntry);
 
     return (
         <Card
@@ -146,43 +150,46 @@ const LineItemCard = ({
                             autoFocus={line._barcode_locked}
                         />
                     </Grid>
-                    {isEntry && (
-                        <>
-                            <Grid size={{ xs: 6, md: 3 }}>
-                                <TextField
-                                    size="small"
-                                    type="number"
-                                    fullWidth
-                                    // The price is per the unit chosen above (per box, not
-                                    // per piece), so say which.
-                                    label={`Unit Price (OMR per ${line._unit?.name ?? 'unit'})`}
-                                    value={line.unit_price ?? ''}
-                                    onChange={(e) => onUpdate('unit_price', e.target.value)}
-                                    slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-                                    error={!!errors[`lines.${idx}.unit_price`]}
-                                    helperText={errors[`lines.${idx}.unit_price`]}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 6, md: 2 }}>
-                                <TextField
-                                    size="small"
-                                    fullWidth
-                                    label="Line Total (OMR)"
-                                    value={
-                                        line.unit_price !== '' && line.unit_price != null
-                                            ? formatMoney(
-                                                  (Number(line.quantity) || 0) *
-                                                      Number(line.unit_price),
-                                              )
-                                            : ''
-                                    }
-                                    placeholder="—"
-                                    slotProps={{ input: { readOnly: true } }}
-                                />
-                            </Grid>
-                        </>
-                    )}
-                    <Grid size={{ xs: 12, md: isEntry ? 7 : 5 }}>
+                    <Grid size={{ xs: 6, md: 3 }}>
+                        {isEntry ? (
+                            <TextField
+                                size="small"
+                                type="number"
+                                fullWidth
+                                // The price is per the unit chosen above (per box, not
+                                // per piece), so say which.
+                                label={`Unit Price (OMR per ${unitName})`}
+                                value={line.unit_price ?? ''}
+                                onChange={(e) => onUpdate('unit_price', e.target.value)}
+                                slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                                error={!!errors[`lines.${idx}.unit_price`]}
+                                helperText={errors[`lines.${idx}.unit_price`]}
+                            />
+                        ) : (
+                            // Outgoing stock is priced by the lots it draws on, so this
+                            // is shown, not typed.
+                            <TextField
+                                size="small"
+                                fullWidth
+                                label={`Unit Price (OMR per ${unitName})`}
+                                value={unitPrice === null ? '' : formatMoney(unitPrice)}
+                                placeholder="—"
+                                helperText="From the cost of the lots used"
+                                slotProps={{ input: { readOnly: true } }}
+                            />
+                        )}
+                    </Grid>
+                    <Grid size={{ xs: 6, md: 2 }}>
+                        <TextField
+                            size="small"
+                            fullWidth
+                            label="Line Total (OMR)"
+                            value={amount === null ? '' : formatMoney(amount)}
+                            placeholder="—"
+                            slotProps={{ input: { readOnly: true } }}
+                        />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 7 }}>
                         <LocationSelect
                             size="small"
                             storeId={storeId}

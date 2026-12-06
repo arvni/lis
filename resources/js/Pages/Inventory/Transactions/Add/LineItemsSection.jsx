@@ -11,10 +11,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import LotPickerDialog from '@/Pages/Inventory/Components/LotPickerDialog';
 import { formatMoney } from '@/Pages/Inventory/PurchaseRequests/Print/format';
-import { USES_EXISTING_LOTS } from './helpers';
+import { USES_EXISTING_LOTS, lineAmount } from './helpers';
 import LineItemCard from './LineItemCard';
-
-const lineTotal = (line) => (Number(line.quantity) || 0) * (Number(line.unit_price) || 0);
 
 /**
  * The "Line Items" card of the Add and Edit transaction pages: one card per
@@ -25,7 +23,7 @@ const LineItemsSection = ({ lines, errors, storeId, transactionType }) => {
     const usesExistingLots = USES_EXISTING_LOTS.includes(transactionType);
     const showFifo = ['EXPORT', 'TRANSFER'].includes(transactionType);
     const { lineItems, lotPickerLine } = lines;
-    const total = lineItems.reduce((sum, line) => sum + lineTotal(line), 0);
+    const total = lineItems.reduce((sum, line) => sum + (lineAmount(line, isEntry) ?? 0), 0);
 
     return (
         <Card sx={{ mb: 3 }}>
@@ -33,7 +31,7 @@ const LineItemsSection = ({ lines, errors, storeId, transactionType }) => {
                 title="Line Items"
                 subheader={`${lineItems.length} line${lineItems.length !== 1 ? 's' : ''}`}
                 action={
-                    isEntry && (
+                    lineItems.length > 0 && (
                         <Typography variant="subtitle1" sx={{ pr: 1, pt: 1 }}>
                             Total: <strong>{formatMoney(total)} OMR</strong>
                         </Typography>
