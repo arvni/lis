@@ -15,6 +15,7 @@ const HeaderActions = ({
     txStatus,
     canPrintLabels,
     canConfirmReceipt,
+    canEditApproved,
     onSubmit,
     onApprove,
     onCancel,
@@ -41,9 +42,7 @@ const HeaderActions = ({
                 size="small"
                 variant="outlined"
                 color="secondary"
-                onClick={() =>
-                    router.visit(route('inventory.transactions.labels', transaction.id))
-                }
+                onClick={() => router.visit(route('inventory.transactions.labels', transaction.id))}
             >
                 Print Labels
             </Button>
@@ -59,7 +58,7 @@ const HeaderActions = ({
                 Confirm Receipt
             </Button>
         )}
-        {txStatus === 'DRAFT' && (
+        {(txStatus === 'DRAFT' || (txStatus === 'APPROVED' && canEditApproved)) && (
             <Button
                 startIcon={<EditIcon />}
                 size="small"

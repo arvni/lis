@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { Head, router, usePage, useForm } from '@inertiajs/react';
-import { Alert, Box, Button, Card, CardContent, CardHeader, CircularProgress } from '@mui/material';
+import {
+    Alert,
+    Box,
+    Button,
+    Card,
+    CardContent,
+    CardHeader,
+    CircularProgress,
+    TextField,
+} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import PageHeader from '@/Components/PageHeader';
@@ -18,6 +27,7 @@ const TransactionEdit = () => {
         destination_store_id: transaction.destination_store_id ?? '',
         supplier_id: transaction.supplier_id ?? '',
         notes: transaction.notes ?? '',
+        edit_reason: '',
         lines: (transaction.lines ?? [])
             .map(toPayloadLine.bind(null, {})) // placeholder; overwritten below
             .map(() => ({})), // will be set by lineItems sync
@@ -223,6 +233,7 @@ const TransactionEdit = () => {
         setLotPickerLine(null);
     };
     const isTransfer = txType === 'TRANSFER';
+    const isApproved = transaction.status === 'APPROVED';
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -243,8 +254,18 @@ const TransactionEdit = () => {
                 </Alert>
             )}
 
+            {isApproved && (
+                <Alert severity="warning" sx={{ mb: 2 }}>
+                    This transaction is <strong>approved</strong> and its stock is already booked.
+                    Saving re-syncs stock for every item it touches: lot quantities, costs and
+                    labels follow the corrected lines. A change that would take stock that has
+                    already been used below zero is refused.
+                </Alert>
+            )}
+
             <Box component="form" onSubmit={handleSubmit}>
                 <TransactionDetailsCard
+                    lockStores={isApproved}
                     txType={txType}
                     data={data}
                     setData={setData}
@@ -290,6 +311,21 @@ const TransactionEdit = () => {
                     </Box>
                 </Card>
 
+                {isApproved && (
+                    <TextField
+                        fullWidth
+                        required
+                        multiline
+                        rows={2}
+                        sx={{ mb: 3 }}
+                        label="Reason for changing an approved transaction"
+                        value={data.edit_reason}
+                        onChange={(e) => setData('edit_reason', e.target.value)}
+                        error={!!errors.edit_reason}
+                        helperText={errors.edit_reason ?? 'Recorded on the audit trail.'}
+                    />
+                )}
+
                 <Box sx={{ display: 'flex', gap: 2 }}>
                     <Button
                         onClick={() =>
@@ -303,7 +339,11 @@ const TransactionEdit = () => {
                         type="submit"
                         variant="contained"
                         color="primary"
-                        disabled={processing || lineItems.length === 0}
+                        disabled={
+                            processing ||
+                            lineItems.length === 0 ||
+                            (isApproved && !data.edit_reason.trim())
+                        }
                         startIcon={processing && <CircularProgress size={16} />}
                     >
                         Save Changes

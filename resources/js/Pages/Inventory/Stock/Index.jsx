@@ -16,18 +16,24 @@ import {
     TableHead,
     TableRow,
     TextField,
+    Tooltip,
     Typography,
 } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import PageHeader from '@/Components/PageHeader';
 import { StockBadge } from '../Components/StockBadge';
+import { formatMoney } from '../PurchaseRequests/Print/format';
 
 const DEPARTMENTS = ['LAB', 'ADM', 'MNT', 'CLN', 'IT', 'FAC'];
 const MATERIAL_TYPES = ['CHM', 'SLD', 'LQD', 'ELC', 'CSM', 'BIO', 'GLS', 'PPE', 'RGT', 'OTH'];
 
 const StockIndex = () => {
     const { stock, stores, storeId, locations = [], filters = {} } = usePage().props;
+
+    // Cost of the usable stock listed (quantity × the cost each lot was booked in at).
+    const totalValue = stock.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
+    const unpricedItems = stock.filter((row) => row.unpriced_lots > 0).length;
 
     const [search, setSearch] = useState(filters.search ?? '');
     const [department, setDepartment] = useState(filters.department ?? '');
@@ -199,6 +205,21 @@ const StockIndex = () => {
                 </CardContent>
             </Card>
 
+            <Card sx={{ mb: 2 }}>
+                <CardContent sx={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary">
+                        Current stock value
+                    </Typography>
+                    <Typography variant="h6">{formatMoney(totalValue)} OMR</Typography>
+                    {unpricedItems > 0 && (
+                        <Typography variant="caption" color="warning.main">
+                            {unpricedItems} item(s) have stock booked in without a unit price, which
+                            counts as 0.
+                        </Typography>
+                    )}
+                </CardContent>
+            </Card>
+
             <Card>
                 <CardContent sx={{ p: 0 }}>
                     <Table>
@@ -211,96 +232,124 @@ const StockIndex = () => {
                                 <TableCell align="right">Stock (Base Units)</TableCell>
                                 <TableCell align="right">Expired</TableCell>
                                 <TableCell align="right">Min Level</TableCell>
+                                <TableCell align="right">Value (OMR)</TableCell>
                                 <TableCell>Alert</TableCell>
                                 <TableCell />
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {stock.map(({ item, total_base, expired_base, is_low_stock }) => (
-                                <TableRow key={item.id} hover>
-                                    <TableCell>{item.item_code}</TableCell>
-                                    <TableCell>
-                                        <Typography variant="body2">{item.name}</Typography>
-                                        {item.scientific_name && (
-                                            <Typography
-                                                variant="caption"
-                                                color="text.secondary"
-                                                sx={{ fontStyle: 'italic' }}
-                                            >
-                                                {item.scientific_name}
-                                            </Typography>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Chip
-                                            label={item.department}
-                                            size="small"
-                                            variant="outlined"
-                                        />
-                                    </TableCell>
-                                    <TableCell>{item.storage_condition}</TableCell>
-                                    <TableCell align="right">
-                                        <Typography
-                                            variant="body2"
-                                            fontWeight={is_low_stock ? 'bold' : 'normal'}
-                                            color={is_low_stock ? 'error' : 'inherit'}
-                                        >
-                                            {Number(total_base).toFixed(2)}{' '}
-                                            {item.default_unit?.abbreviation}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        {expired_base > 0 ? (
+                            {stock.map(
+                                ({
+                                    item,
+                                    total_base,
+                                    expired_base,
+                                    is_low_stock,
+                                    value,
+                                    unpriced_lots,
+                                }) => (
+                                    <TableRow key={item.id} hover>
+                                        <TableCell>{item.item_code}</TableCell>
+                                        <TableCell>
+                                            <Typography variant="body2">{item.name}</Typography>
+                                            {item.scientific_name && (
+                                                <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                    sx={{ fontStyle: 'italic' }}
+                                                >
+                                                    {item.scientific_name}
+                                                </Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                label={item.department}
+                                                size="small"
+                                                variant="outlined"
+                                            />
+                                        </TableCell>
+                                        <TableCell>{item.storage_condition}</TableCell>
+                                        <TableCell align="right">
                                             <Typography
                                                 variant="body2"
-                                                color="error"
-                                                fontWeight="bold"
+                                                fontWeight={is_low_stock ? 'bold' : 'normal'}
+                                                color={is_low_stock ? 'error' : 'inherit'}
                                             >
-                                                {Number(expired_base).toFixed(2)}{' '}
+                                                {Number(total_base).toFixed(2)}{' '}
                                                 {item.default_unit?.abbreviation}
                                             </Typography>
-                                        ) : (
-                                            <Typography variant="body2" color="text.disabled">
-                                                —
-                                            </Typography>
-                                        )}
-                                    </TableCell>
-                                    <TableCell align="right">{item.minimum_stock_level}</TableCell>
-                                    <TableCell>
-                                        <Box
-                                            sx={{
-                                                display: 'flex',
-                                                gap: 0.5,
-                                                flexWrap: 'wrap',
-                                            }}
-                                        >
-                                            <StockBadge isLowStock={is_low_stock} />
-                                            {expired_base > 0 && (
-                                                <Chip
-                                                    label="EXPIRED"
-                                                    size="small"
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            {expired_base > 0 ? (
+                                                <Typography
+                                                    variant="body2"
                                                     color="error"
-                                                    variant="outlined"
-                                                />
+                                                    fontWeight="bold"
+                                                >
+                                                    {Number(expired_base).toFixed(2)}{' '}
+                                                    {item.default_unit?.abbreviation}
+                                                </Typography>
+                                            ) : (
+                                                <Typography variant="body2" color="text.disabled">
+                                                    —
+                                                </Typography>
                                             )}
-                                        </Box>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Button
-                                            size="small"
-                                            startIcon={<VisibilityIcon />}
-                                            onClick={() =>
-                                                router.visit(route('inventory.stock.card', item.id))
-                                            }
-                                        >
-                                            Card
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            {item.minimum_stock_level}
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            {unpriced_lots > 0 ? (
+                                                <Tooltip title="Some of this stock was booked in without a unit price">
+                                                    <Typography
+                                                        variant="body2"
+                                                        color="warning.main"
+                                                    >
+                                                        {formatMoney(value)}*
+                                                    </Typography>
+                                                </Tooltip>
+                                            ) : (
+                                                formatMoney(value)
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Box
+                                                sx={{
+                                                    display: 'flex',
+                                                    gap: 0.5,
+                                                    flexWrap: 'wrap',
+                                                }}
+                                            >
+                                                <StockBadge isLowStock={is_low_stock} />
+                                                {expired_base > 0 && (
+                                                    <Chip
+                                                        label="EXPIRED"
+                                                        size="small"
+                                                        color="error"
+                                                        variant="outlined"
+                                                    />
+                                                )}
+                                            </Box>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button
+                                                size="small"
+                                                startIcon={<VisibilityIcon />}
+                                                onClick={() =>
+                                                    router.visit(
+                                                        route('inventory.stock.card', item.id),
+                                                    )
+                                                }
+                                            >
+                                                Card
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ),
+                            )}
                             {stock.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={9} align="center">
+                                    <TableCell colSpan={10} align="center">
                                         <Typography color="text.secondary">
                                             No stock data found.
                                         </Typography>

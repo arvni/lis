@@ -40,6 +40,11 @@ export const EVENT_META = {
         icon: <BuildIcon fontSize="small" />,
     },
     APPROVED: { label: 'Approved', color: 'success', icon: <TaskAltIcon fontSize="small" /> },
+    EDITED_AFTER_APPROVAL: {
+        label: 'Edited after approval',
+        color: 'warning',
+        icon: <BuildIcon fontSize="small" />,
+    },
     CANCELLED: { label: 'Cancelled', color: 'error', icon: <BlockIcon fontSize="small" /> },
 };
 

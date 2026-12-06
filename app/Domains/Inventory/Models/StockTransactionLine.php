@@ -4,6 +4,7 @@ namespace App\Domains\Inventory\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -58,6 +59,17 @@ class StockTransactionLine extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Lots this line booked in (ENTRY/RETURN), including copies a transfer
+     * carried to another store.
+     *
+     * @return HasMany<StockLot, $this>
+     */
+    public function lots(): HasMany
+    {
+        return $this->hasMany(StockLot::class, 'source_line_id');
     }
 
     /** @return BelongsTo<StoreLocation, $this> */

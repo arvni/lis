@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Builder;
  * @property numeric $unit_price_base
  * @property int $store_id
  * @property int|null $store_location_id
+ * @property int|null $source_line_id
  * @property \App\Domains\Inventory\Enums\LotStatus $status
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -34,7 +35,7 @@ class StockLot extends Model
     protected $fillable = [
         'item_id', 'lot_number', 'brand', 'barcode', 'expiry_date', 'manufacture_date',
         'received_date', 'quantity_base_units', 'unit_price_base',
-        'store_id', 'store_location_id', 'status',
+        'store_id', 'store_location_id', 'source_line_id', 'status',
     ];
 
     protected $casts = [
@@ -43,7 +44,7 @@ class StockLot extends Model
         'manufacture_date'    => 'date:Y-m-d',
         'received_date'       => 'date:Y-m-d',
         'quantity_base_units' => 'decimal:6',
-        'unit_price_base'     => 'decimal:4',
+        'unit_price_base'     => 'decimal:6',
     ];
 
     /** @return BelongsTo<Item, $this> */
@@ -62,6 +63,17 @@ class StockLot extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(StoreLocation::class, 'store_location_id');
+    }
+
+    /**
+     * The ENTRY/RETURN line that booked this lot in. Lots moved by a transfer
+     * keep the line they originally came from, and with it their cost.
+     *
+     * @return BelongsTo<StockTransactionLine, $this>
+     */
+    public function sourceLine(): BelongsTo
+    {
+        return $this->belongsTo(StockTransactionLine::class, 'source_line_id');
     }
 
     /** @return HasMany<StockTransactionLine, $this> */

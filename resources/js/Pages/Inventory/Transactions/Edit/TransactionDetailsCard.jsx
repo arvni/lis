@@ -11,6 +11,7 @@ const TransactionDetailsCard = ({
     isTransfer,
     supplierObj,
     setSupplierObj,
+    lockStores = false,
 }) => (
     <Card sx={{ mb: 3 }}>
         <CardHeader title="Transaction Details" />
@@ -36,6 +37,8 @@ const TransactionDetailsCard = ({
                         fullWidth
                         required
                         label="Source Store"
+                        disabled={lockStores}
+                        helperText={lockStores ? 'Use a transfer to move booked stock' : undefined}
                         value={data.store_id}
                         onChange={(e) => setData('store_id', e.target.value)}
                         error={!!errors.store_id}
@@ -54,6 +57,7 @@ const TransactionDetailsCard = ({
                             fullWidth
                             required
                             label="Destination Store"
+                            disabled={lockStores}
                             value={data.destination_store_id}
                             onChange={(e) => setData('destination_store_id', e.target.value)}
                         >

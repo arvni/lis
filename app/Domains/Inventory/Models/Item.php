@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * @property int $id
+ * @property-read int|null $unpriced_lots  withCount alias on the Current Stock query
  * @property string $item_code
  * @property string $name
  * @property string|null $scientific_name

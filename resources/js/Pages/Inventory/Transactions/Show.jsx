@@ -11,7 +11,10 @@ import AuditTrail from './Show/AuditTrail';
 import ReturnDialog from './Show/ReturnDialog';
 
 const Show = () => {
-    const { transaction, success, status } = usePage().props;
+    const { transaction, success, status, auth } = usePage().props;
+    const canEditApproved = (auth?.permissions ?? []).includes(
+        'Inventory.Transactions.Edit Approved Transaction',
+    );
     const [returnDialog, setReturnDialog] = useState(false);
     const [returnNotes, setReturnNotes] = useState('');
 
@@ -48,6 +51,7 @@ const Show = () => {
                         txStatus={txStatus}
                         canPrintLabels={canPrintLabels}
                         canConfirmReceipt={canConfirmReceipt}
+                        canEditApproved={canEditApproved}
                         onSubmit={handleSubmit}
                         onApprove={handleApprove}
                         onCancel={handleCancel}

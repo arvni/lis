@@ -36,9 +36,10 @@ readonly class StockReconciliationService
     ) {}
 
     /**
+     * @param  string|null  $notes  why the stock was recalculated, for the audit row
      * @return array<int, StockReconciliationLineDTO> one entry per store examined
      */
-    public function recalculate(Item $item, int $userId, ?int $storeId = null): array
+    public function recalculate(Item $item, int $userId, ?int $storeId = null, ?string $notes = null): array
     {
         $expected = $this->replay->expectedByStore($item->id);
 
@@ -59,14 +60,14 @@ readonly class StockReconciliationService
 
         foreach ($storeIds as $id) {
             $results[] = DB::transaction(
-                fn () => $this->reconcileStore($item, $id, $expected[$id] ?? 0.0, $actual[$id] ?? 0.0, $userId)
+                fn () => $this->reconcileStore($item, $id, $expected[$id] ?? 0.0, $actual[$id] ?? 0.0, $userId, $notes)
             );
         }
 
         return $results;
     }
 
-    private function reconcileStore(Item $item, int $storeId, float $expected, float $previous, int $userId): StockReconciliationLineDTO
+    private function reconcileStore(Item $item, int $storeId, float $expected, float $previous, int $userId, ?string $notes): StockReconciliationLineDTO
     {
         $difference = round($expected - $previous, 6);
         $store = $this->stores->findActiveStore($storeId);
@@ -87,7 +88,7 @@ readonly class StockReconciliationService
             'expected_base_units' => $expected,
             'difference_base_units' => $difference,
             'user_id' => $userId,
-            'notes' => 'Recalculated from the approved transaction ledger.',
+            'notes' => $notes ?? 'Recalculated from the approved transaction ledger.',
         ]);
 
         // The corrected level may cross the item's reorder threshold.

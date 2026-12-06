@@ -42,11 +42,7 @@ readonly class StockLedgerReplayService
      */
     public function expectedByStore(int $itemId): array
     {
-        $lots = [];
-
-        foreach ($this->transactions->approvedLinesForItem($itemId) as $line) {
-            $this->applyLine($lots, $line);
-        }
+        [$lots] = $this->replay($itemId);
 
         $expected = [];
 
@@ -72,17 +68,47 @@ readonly class StockLedgerReplayService
     }
 
     /**
-     * @param  array<int, array{store: int, lot: string, qty: float, expiry: string|null, active: bool}>  $lots
+     * Base units the ledger sends out of each store without ever having brought
+     * them in: an export or transfer that draws more than the store held at
+     * that point. A consistent ledger has none.
+     *
+     * @return array<int, float> store id => base units short (only stores that are short)
      */
-    private function applyLine(array &$lots, StockTransactionLine $line): void
+    public function shortfallByStore(int $itemId): array
+    {
+        [, $shortfalls] = $this->replay($itemId);
+
+        return $shortfalls;
+    }
+
+    /**
+     * @return array{0: array<int, array{store: int, lot: string, qty: float, expiry: string|null, active: bool}>, 1: array<int, float>}
+     */
+    private function replay(int $itemId): array
+    {
+        $lots = [];
+        $shortfalls = [];
+
+        foreach ($this->transactions->approvedLinesForItem($itemId) as $line) {
+            $this->applyLine($lots, $shortfalls, $line);
+        }
+
+        return [$lots, $shortfalls];
+    }
+
+    /**
+     * @param  array<int, array{store: int, lot: string, qty: float, expiry: string|null, active: bool}>  $lots
+     * @param  array<int, float>  $shortfalls
+     */
+    private function applyLine(array &$lots, array &$shortfalls, StockTransactionLine $line): void
     {
         $tx = $line->transaction;
         $quantity = round((float) $line->quantity_base_units, self::PRECISION);
 
         match ($tx->transaction_type) {
             TransactionType::ENTRY, TransactionType::RETURN => $this->open($lots, $line),
-            TransactionType::EXPORT => $this->consume($lots, $tx->store_id, $quantity),
-            TransactionType::TRANSFER => $this->transfer($lots, $line, $quantity),
+            TransactionType::EXPORT => $this->consume($lots, $shortfalls, $tx->store_id, $quantity),
+            TransactionType::TRANSFER => $this->transfer($lots, $shortfalls, $line, $quantity),
             TransactionType::ADJUST => $this->adjust($lots, $line, $quantity),
             TransactionType::EXPIRED_REMOVAL => $this->removeExpired($lots, $tx->store_id, $tx->transaction_date->toDateString()),
         };
@@ -106,9 +132,10 @@ readonly class StockLedgerReplayService
      * Draw down a store's lots oldest-first, returning what each lot gave up.
      *
      * @param  array<int, array{store: int, lot: string, qty: float, expiry: string|null, active: bool}>  $lots
+     * @param  array<int, float>  $shortfalls
      * @return array<int, array{lot: string, expiry: string|null, qty: float}>
      */
-    private function consume(array &$lots, int $storeId, float $quantity): array
+    private function consume(array &$lots, array &$shortfalls, int $storeId, float $quantity): array
     {
         $taken = [];
         $remaining = $quantity;
@@ -129,14 +156,21 @@ readonly class StockLedgerReplayService
             $taken[] = ['lot' => $lot['lot'], 'expiry' => $lot['expiry'], 'qty' => $take];
         }
 
+        if ($remaining > 0) {
+            $shortfalls[$storeId] = round(($shortfalls[$storeId] ?? 0.0) + $remaining, self::PRECISION);
+        }
+
         return $taken;
     }
 
-    /** @param array<int, array{store: int, lot: string, qty: float, expiry: string|null, active: bool}> $lots */
-    private function transfer(array &$lots, StockTransactionLine $line, float $quantity): void
+    /**
+     * @param  array<int, array{store: int, lot: string, qty: float, expiry: string|null, active: bool}>  $lots
+     * @param  array<int, float>  $shortfalls
+     */
+    private function transfer(array &$lots, array &$shortfalls, StockTransactionLine $line, float $quantity): void
     {
         $tx = $line->transaction;
-        $moved = $this->consume($lots, $tx->store_id, $quantity);
+        $moved = $this->consume($lots, $shortfalls, $tx->store_id, $quantity);
 
         if (! $tx->destination_store_id) {
             return;
