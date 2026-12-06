@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Autocomplete, TextField, CircularProgress, Typography } from '@mui/material';
 import axios from 'axios';
 
@@ -25,8 +25,14 @@ const LocationSelect = ({
 }) => {
     const [options, setOptions] = useState([]);
     const [loading, setLoading] = useState(false);
+    const isFirstLoad = useRef(true);
 
     useEffect(() => {
+        // The first load keeps whatever the line was saved with, even if that
+        // location no longer holds the item (its stock was used up since).
+        const firstLoad = isFirstLoad.current;
+        isFirstLoad.current = false;
+
         if (!storeId) {
             setOptions([]);
             onChange(null);
@@ -40,9 +46,14 @@ const LocationSelect = ({
         axios
             .get(route('api.inventory.stores.locations', storeId), { params })
             .then(({ data }) => {
+                const missing = value && !data.find((l) => l.id === value.id);
+                if (missing && firstLoad) {
+                    setOptions([value, ...data]);
+                    return;
+                }
                 setOptions(data);
-                // If current value is no longer in filtered list, clear it
-                if (value && !data.find((l) => l.id === value.id)) {
+                // The filters changed: a location that no longer qualifies is dropped.
+                if (missing) {
                     onChange(null);
                 }
             })

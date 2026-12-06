@@ -148,7 +148,6 @@ app/Domains/Inventory/Requests/SetBrandsRequest.php
 app/Domains/Inventory/Requests/ShipPurchaseRequestRequest.php
 app/Domains/Inventory/Requests/StoreItemRequest.php
 app/Domains/Inventory/Requests/StoreLocationRequest.php
-app/Domains/Inventory/Requests/StoreStockTransactionRequest.php
 app/Domains/Inventory/Requests/StoreStoreRequest.php
 app/Domains/Inventory/Requests/StoreSupplierRequest.php
 app/Domains/Inventory/Requests/StoreUnitRequest.php

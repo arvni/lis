@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
  * @property int $store_id
  * @property int|null $destination_store_id
  * @property int|null $supplier_id
+ * @property string|null $invoice_number
  * @property int $requested_by_user_id
  * @property int|null $approved_by_user_id
  * @property \App\Domains\Inventory\Enums\TransactionStatus $status
@@ -33,7 +34,7 @@ class StockTransaction extends Model
 {
     protected $fillable = [
         'transaction_type', 'reference_number', 'transaction_date',
-        'store_id', 'destination_store_id', 'supplier_id',
+        'store_id', 'destination_store_id', 'supplier_id', 'invoice_number',
         'requested_by_user_id', 'approved_by_user_id',
         'status', 'notes', 'attachment', 'total_value',
         'transfer_received_at', 'transfer_received_by_user_id',

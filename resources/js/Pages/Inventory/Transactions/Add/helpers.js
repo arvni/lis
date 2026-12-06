@@ -63,7 +63,14 @@ export const lineFromExisting = (line) => ({
     _item: line.item ?? null,
     _unit: line.unit ?? null,
     _location: line.location ?? null,
-    _lot: null,
+    _lot: line.lot_number
+        ? {
+              lot_number: line.lot_number,
+              brand: line.brand ?? null,
+              expiry_date: line.expiry_date ?? null,
+              is_expired: !!line.is_expired,
+          }
+        : null,
     _barcode_locked: false,
     _lots_from_scan: [],
     item_id: line.item_id,

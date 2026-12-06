@@ -67,6 +67,16 @@ readonly class StockReconciliationService
         return $results;
     }
 
+    /**
+     * Bring one store's on-hand stock of an item to a given figure, with an
+     * audit row when it moves. Used to apply the effect of a single edit
+     * without recalculating the item's whole ledger.
+     */
+    public function correctTo(Item $item, int $storeId, float $target, float $current, int $userId, string $notes): StockReconciliationLineDTO
+    {
+        return $this->reconcileStore($item, $storeId, $target, $current, $userId, $notes);
+    }
+
     private function reconcileStore(Item $item, int $storeId, float $expected, float $previous, int $userId, ?string $notes): StockReconciliationLineDTO
     {
         $difference = round($expected - $previous, 6);

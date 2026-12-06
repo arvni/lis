@@ -149,6 +149,7 @@ class StockTransactionRepository
 
         $query->where(function (Builder $q) use ($term) {
             $q->where('reference_number', 'like', $term)
+                ->orWhere('invoice_number', 'like', $term)
                 ->orWhereHas('lines', fn (Builder $q2) => $q2->where(function (Builder $q3) use ($term) {
                     $q3->where('lot_number', 'like', $term)
                         ->orWhere('cat_no', 'like', $term);

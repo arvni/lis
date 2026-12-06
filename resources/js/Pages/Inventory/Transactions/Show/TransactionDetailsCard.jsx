@@ -28,12 +28,13 @@ const TransactionDetailsCard = ({ transaction, txStatus }) => (
                     <InfoRow label="Date">{transaction.transaction_date}</InfoRow>
                     <InfoRow label="Source Store">{transaction.store?.name}</InfoRow>
                     {transaction.destination_store && (
-                        <InfoRow label="Destination">
-                            {transaction.destination_store.name}
-                        </InfoRow>
+                        <InfoRow label="Destination">{transaction.destination_store.name}</InfoRow>
                     )}
                     {transaction.supplier && (
                         <InfoRow label="Supplier">{transaction.supplier.name}</InfoRow>
+                    )}
+                    {transaction.invoice_number && (
+                        <InfoRow label="Invoice No">{transaction.invoice_number}</InfoRow>
                     )}
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>

@@ -11,6 +11,7 @@ use App\Domains\Inventory\Models\StockLot;
 use App\Domains\Inventory\Models\StockTransaction;
 use App\Domains\Inventory\Models\StockTransactionLine;
 use App\Domains\Inventory\Models\TransactionHistory;
+use App\Domains\Inventory\Repositories\StockLotRepository;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -20,9 +21,11 @@ use RuntimeException;
  *
  * The lines are rewritten in place, so line ids (and the lots tied to them)
  * survive. For an ENTRY or RETURN the lots the line opened follow it directly:
- * quantity, cost, lot number, expiry and so on. Every item the edit touches is
- * then recalculated from the approved ledger, which settles what the direct
- * changes cannot, such as an export drawing more or less from the store.
+ * quantity, cost, lot number, expiry and so on. Then, for the items whose
+ * stock the edit actually moves, each store is shifted by exactly the change
+ * the edit makes to the ledger, which settles what the direct changes cannot
+ * (an export drawing more or less, say). Items the edit doesn't move, and any
+ * drift a store already had, are left alone.
  *
  * An edit is refused when the ledger would then send out stock that never came
  * in, for example cutting an entry below what has already been used from it.
@@ -36,6 +39,7 @@ readonly class ApprovedTransactionEditService
         private StockLedgerReplayService $replay,
         private StockReconciliationService $reconciliation,
         private UnitConversionService $conversions,
+        private StockLotRepository $lots,
     ) {}
 
     /**
@@ -54,18 +58,18 @@ readonly class ApprovedTransactionEditService
             $oldLines = $tx->lines->keyBy('id');
             $lines = $this->prepareLines($tx, $data['lines'] ?? []);
 
-            $itemIds = $oldLines->pluck('item_id')
-                ->merge(array_column($lines, 'item_id'))
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
+            // Only items whose stock the edit actually moves are re-synced. A
+            // price, note or label fix leaves stock levels alone.
+            $itemIds = $this->itemsWithStockChanges($tx, $data, $lines, $oldLines);
 
             $shortfallsBefore = $this->shortfalls($itemIds);
+            $expectedBefore = $this->expected($itemIds);
+            $onHandBefore = $this->onHand($itemIds);
 
             $tx->update([
                 'transaction_date' => $data['transaction_date'] ?? $tx->transaction_date,
                 'supplier_id' => $data['supplier_id'] ?? null,
+                'invoice_number' => $data['invoice_number'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -84,10 +88,7 @@ readonly class ApprovedTransactionEditService
 
             $tx->update(['total_value' => $tx->lines()->sum('total_price')]);
 
-            $notes = "Re-synced after editing approved transaction {$tx->reference_number}.";
-            foreach (Item::whereIn('id', $itemIds)->get() as $item) {
-                $this->reconciliation->recalculate($item, $userId, null, $notes);
-            }
+            $this->applyStockEffect($tx, $itemIds, $expectedBefore, $onHandBefore, $userId);
 
             TransactionHistory::create([
                 'transaction_id' => $tx->id,
@@ -98,6 +99,126 @@ readonly class ApprovedTransactionEditService
 
             return $tx->refresh();
         });
+    }
+
+    /**
+     * Items whose stock the edit moves: lines added or removed, or a kept line
+     * whose item, quantity, lot, expiry or expired flag changed. A new date
+     * reorders the ledger, so it touches every item on the transaction.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $lines
+     * @param  Collection<int, StockTransactionLine>  $oldLines
+     * @return array<int, int>
+     */
+    private function itemsWithStockChanges(StockTransaction $tx, array $data, array $lines, $oldLines): array
+    {
+        $dateChanged = isset($data['transaction_date'])
+            && $data['transaction_date'] !== $tx->transaction_date->toDateString();
+
+        $items = [];
+        $seen = [];
+
+        foreach ($lines as $line) {
+            $old = isset($line['id']) ? $oldLines->get((int) $line['id']) : null;
+            $itemId = (int) $line['item_id'];
+
+            if ($old === null) {
+                $items[] = $itemId;
+
+                continue;
+            }
+
+            $seen[] = $old->id;
+
+            if ($dateChanged || $this->movesStock($old, $line)) {
+                $items[] = $itemId;
+                $items[] = $old->item_id;
+            }
+        }
+
+        foreach ($oldLines->except($seen) as $removed) {
+            $items[] = $removed->item_id;
+        }
+
+        return array_values(array_unique($items));
+    }
+
+    /** @param array<string, mixed> $line */
+    private function movesStock(StockTransactionLine $old, array $line): bool
+    {
+        $expiry = isset($line['expiry_date']) && $line['expiry_date'] !== '' ? (string) $line['expiry_date'] : null;
+        $lot = isset($line['lot_number']) && $line['lot_number'] !== '' ? (string) $line['lot_number'] : null;
+
+        return $old->item_id !== (int) $line['item_id']
+            || abs((float) $old->quantity_base_units - (float) $line['quantity_base_units']) > self::EPSILON
+            || (bool) $old->is_expired !== (bool) ($line['is_expired'] ?? false)
+            || $old->expiry_date?->toDateString() !== ($expiry === null ? null : substr($expiry, 0, 10))
+            || ($old->lot_number ?: null) !== $lot;
+    }
+
+    /**
+     * @param  array<int, int>  $itemIds
+     * @return array<int, array<int, float>> item id => store id => base units
+     */
+    private function expected(array $itemIds): array
+    {
+        $expected = [];
+        foreach ($itemIds as $itemId) {
+            $expected[$itemId] = $this->replay->expectedByStore($itemId);
+        }
+
+        return $expected;
+    }
+
+    /**
+     * @param  array<int, int>  $itemIds
+     * @return array<int, array<int, float>> item id => store id => base units
+     */
+    private function onHand(array $itemIds): array
+    {
+        $onHand = [];
+        foreach ($itemIds as $itemId) {
+            $onHand[$itemId] = $this->lots->onHandTotalsByStore($itemId);
+        }
+
+        return $onHand;
+    }
+
+    /**
+     * Move each store's stock by exactly what the edit changed in the ledger.
+     * Whatever the shelves held before, including any older drift from the
+     * ledger, is kept as it was: this is not a full recalculation.
+     *
+     * @param  array<int, int>  $itemIds
+     * @param  array<int, array<int, float>>  $expectedBefore
+     * @param  array<int, array<int, float>>  $onHandBefore
+     */
+    private function applyStockEffect(StockTransaction $tx, array $itemIds, array $expectedBefore, array $onHandBefore, int $userId): void
+    {
+        if ($itemIds === []) {
+            return;
+        }
+
+        $expectedAfter = $this->expected($itemIds);
+        $onHandNow = $this->onHand($itemIds);
+        $notes = "Stock effect of editing approved transaction {$tx->reference_number}.";
+
+        foreach (Item::whereIn('id', $itemIds)->get() as $item) {
+            $stores = array_unique(array_merge(
+                array_keys($expectedBefore[$item->id]),
+                array_keys($expectedAfter[$item->id]),
+                array_keys($onHandBefore[$item->id]),
+                array_keys($onHandNow[$item->id]),
+            ));
+
+            foreach ($stores as $storeId) {
+                $change = ($expectedAfter[$item->id][$storeId] ?? 0.0) - ($expectedBefore[$item->id][$storeId] ?? 0.0);
+                $target = max(0.0, ($onHandBefore[$item->id][$storeId] ?? 0.0) + $change);
+
+                $this->reconciliation->correctTo($item, (int) $storeId, $target, $onHandNow[$item->id][$storeId] ?? 0.0, $userId, $notes);
+            }
+        }
     }
 
     /**

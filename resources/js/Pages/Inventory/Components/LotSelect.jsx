@@ -13,6 +13,11 @@ import axios from 'axios';
  *   includeExpired – also offer lots that are past their expiry date
  *   size           – MUI size
  */
+const lotLabel = (opt) => {
+    if (!opt) return '';
+    return opt.brand ? `${opt.lot_number} · ${opt.brand}` : (opt.lot_number ?? '');
+};
+
 const LotSelect = ({
     itemId,
     storeId,
@@ -24,7 +29,8 @@ const LotSelect = ({
 }) => {
     const [options, setOptions] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [inputValue, setInputValue] = useState('');
+    // A line being edited arrives with its saved lot: show it straight away.
+    const [inputValue, setInputValue] = useState(() => lotLabel(value));
 
     // Per-instance debounce timer and request token so that multiple LotSelect
     // rows on the same page don't cancel each other's fetches, and a slow
@@ -61,8 +67,15 @@ const LotSelect = ({
         [itemId, storeId, includeExpired],
     );
 
-    // Reload when item or store changes
+    // Reload when item or store changes. The first run only loads options:
+    // clearing there would wipe the lot a line being edited was saved with.
+    const isFirstLoad = useRef(true);
     useEffect(() => {
+        if (isFirstLoad.current) {
+            isFirstLoad.current = false;
+            fetchLots('');
+            return;
+        }
         onChange(null);
         setInputValue('');
         fetchLots('');
@@ -87,10 +100,7 @@ const LotSelect = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [includeExpired]);
 
-    const getLabel = (opt) => {
-        if (!opt) return '';
-        return opt.brand ? `${opt.lot_number} · ${opt.brand}` : opt.lot_number;
-    };
+    const getLabel = lotLabel;
 
     return (
         <Autocomplete
@@ -100,7 +110,11 @@ const LotSelect = ({
             loading={loading}
             disabled={disabled}
             filterOptions={(x) => x}
-            isOptionEqualToValue={(opt, val) => opt.id === val?.id}
+            // A saved lot has no lot id of its own, only its number and brand.
+            isOptionEqualToValue={(opt, val) =>
+                opt.id === val?.id ||
+                (opt.lot_number === val?.lot_number && (opt.brand ?? '') === (val?.brand ?? ''))
+            }
             getOptionLabel={getLabel}
             openOnFocus
             noOptionsText={!itemId ? 'Select an item first' : 'No matching lots'}
