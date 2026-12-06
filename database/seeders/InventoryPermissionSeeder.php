@@ -34,6 +34,8 @@ class InventoryPermissionSeeder extends Seeder
             "Inventory.Transactions.Create Transaction",
             "Inventory.Transactions.Approve Transaction",
             "Inventory.Transactions.Cancel Transaction",
+            // Rewrites stock that has already been booked: managers only.
+            "Inventory.Transactions.Edit Approved Transaction",
 
             "Inventory.PurchaseRequests.List Purchase Requests",
             "Inventory.PurchaseRequests.View All Purchase Requests",
@@ -92,9 +94,10 @@ class InventoryPermissionSeeder extends Seeder
         // Inventory Approver: approve transactions and purchase requests
         $approver = Role::firstOrCreate(['name' => 'Inventory Approver', 'guard_name' => 'web']);
         $approver->syncPermissions($allInventoryPerms->filter(fn($p) =>
-            str_contains($p, 'Approve') ||
+            $p !== 'Inventory.Transactions.Edit Approved Transaction' &&
+            (str_contains($p, 'Approve') ||
             str_contains($p, 'List') ||
-            str_contains($p, 'View')
+            str_contains($p, 'View'))
         )->values()->all());
 
         $this->command->info("Inventory permissions and roles seeded.");

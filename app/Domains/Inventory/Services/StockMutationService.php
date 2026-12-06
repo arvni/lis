@@ -91,34 +91,51 @@ class StockMutationService
         $totalValue = 0;
 
         foreach ($tx->lines as $line) {
-            $unitPriceBase = $line->unit_price
-                ? (float) $line->unit_price / (float) $line->quantity * (float) $line->quantity_base_units
-                : 0;
-
-            $barcode = $line->barcode ?: $this->generateBarcode($line, $tx->id);
-
-            StockLot::create([
-                'item_id'             => $line->item_id,
-                'lot_number'          => $line->lot_number ?? 'LOT-' . now()->format('Ymd') . '-' . $line->id,
-                'brand'               => $line->brand,
-                'barcode'             => $barcode,
-                'expiry_date'         => $line->expiry_date,
-                'received_date'       => $tx->transaction_date,
-                'quantity_base_units' => $line->quantity_base_units,
-                'unit_price_base'     => $unitPriceBase,
-                'store_id'            => $tx->store_id,
-                'store_location_id'   => $line->store_location_id,
-                // Stock booked in as expired — a return of goods that are past
-                // their date — lands on the shelf without becoming usable.
-                'status'              => $line->is_expired
-                    ? LotStatus::EXPIRED->value
-                    : LotStatus::ACTIVE->value,
-            ]);
-
+            $this->openLot($tx, $line);
             $totalValue += (float) ($line->total_price ?? 0);
         }
 
         $tx->update(['total_value' => $totalValue]);
+    }
+
+    /**
+     * Book an ENTRY/RETURN line in as a lot in the transaction's store.
+     */
+    public function openLot(StockTransaction $tx, StockTransactionLine $line): StockLot
+    {
+        return StockLot::create([
+            'item_id'             => $line->item_id,
+            'lot_number'          => $line->lot_number ?: 'LOT-' . now()->format('Ymd') . '-' . $line->id,
+            'brand'               => $line->brand,
+            'barcode'             => $line->barcode ?: $this->generateBarcode($line, $tx->id),
+            'expiry_date'         => $line->expiry_date,
+            'received_date'       => $tx->transaction_date,
+            'quantity_base_units' => $line->quantity_base_units,
+            'unit_price_base'     => $this->costPerBaseUnit($line),
+            'store_id'            => $tx->store_id,
+            'store_location_id'   => $line->store_location_id,
+            'source_line_id'      => $line->id,
+            // Stock booked in as expired — a return of goods that are past
+            // their date — lands on the shelf without becoming usable.
+            'status'              => $line->is_expired
+                ? LotStatus::EXPIRED->value
+                : LotStatus::ACTIVE->value,
+        ]);
+    }
+
+    /**
+     * What one base unit of a line cost. The unit price is per entered unit
+     * (a box, say), so the line total is spread over the base units it holds:
+     * a box of 100 bought at 6 costs 0.06 a piece.
+     */
+    public function costPerBaseUnit(StockTransactionLine $line): float
+    {
+        $baseUnits = (float) $line->quantity_base_units;
+        $total = $line->unit_price !== null
+            ? (float) $line->unit_price * (float) $line->quantity
+            : (float) ($line->total_price ?? 0);
+
+        return $baseUnits > 0 ? $total / $baseUnits : 0.0;
     }
 
     private function applyExport(StockTransaction $tx): void
@@ -201,6 +218,7 @@ class StockMutationService
                     'unit_price_base'     => $lot->unit_price_base,
                     'store_id'            => $tx->destination_store_id,
                     'store_location_id'   => $line->store_location_id,
+                    'source_line_id'      => $lot->source_line_id,
                     'status'              => LotStatus::QUARANTINE->value,
                 ]);
 

@@ -8,17 +8,21 @@ use App\Domains\Inventory\Models\StockTransaction;
 use App\Domains\Inventory\Models\Supplier;
 use App\Domains\Inventory\Requests\StoreStockTransactionRequest;
 use App\Domains\Inventory\Requests\UpdateStockTransactionRequest;
+use App\Domains\Inventory\Services\ApprovedTransactionEditService;
 use App\Domains\Inventory\Services\StockTransactionService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class StockTransactionController extends Controller
 {
-    public function __construct(private StockTransactionService $transactionService)
-    {
+    public function __construct(
+        private StockTransactionService $transactionService,
+        private ApprovedTransactionEditService $approvedEdits,
+    ) {
         $this->middleware('indexProvider')->only('index');
     }
 
@@ -58,10 +62,7 @@ class StockTransactionController extends Controller
 
     public function edit(StockTransaction $transaction): Response
     {
-        $this->authorize('create', StockTransaction::class);
-
-        if (!$transaction->isDraft())
-            abort(403, "Only DRAFT transactions can be edited.");
+        $this->authorizeEdit($transaction);
 
         $transaction->load(['lines.item.defaultUnit', 'lines.item.unitConversions.unit', 'lines.unit', 'lines.location', 'supplier']);
 
@@ -74,15 +75,43 @@ class StockTransactionController extends Controller
 
     public function update(UpdateStockTransactionRequest $request, StockTransaction $transaction): RedirectResponse
     {
-        $this->authorize('create', StockTransaction::class);
+        $this->authorizeEdit($transaction);
 
-        if (!$transaction->isDraft())
-            abort(403, "Only DRAFT transactions can be edited.");
+        if ($transaction->isApproved()) {
+            $data = $request->validated();
+
+            try {
+                $this->approvedEdits->edit($transaction, $data, (int) $request->user()->id, $data['edit_reason']);
+            } catch (RuntimeException $e) {
+                return back()->with(['success' => false, 'status' => $e->getMessage()]);
+            }
+
+            return redirect()->route('inventory.transactions.show', $transaction->id)
+                ->with(['success' => true, 'status' => "Transaction {$transaction->reference_number} updated and stock re-synced."]);
+        }
 
         $this->transactionService->updateTransaction($transaction, $request->validated());
 
         return redirect()->route('inventory.transactions.show', $transaction->id)
             ->with(['success' => true, 'status' => "Transaction {$transaction->reference_number} updated."]);
+    }
+
+    /**
+     * Drafts are edited by anyone who can create transactions. Approved ones
+     * have already moved stock, so they need the higher clearance.
+     */
+    private function authorizeEdit(StockTransaction $transaction): void
+    {
+        if ($transaction->isApproved()) {
+            $this->authorize('editApproved', StockTransaction::class);
+
+            return;
+        }
+
+        $this->authorize('create', StockTransaction::class);
+
+        if (!$transaction->isDraft())
+            abort(403, "Only DRAFT transactions can be edited.");
     }
 
     public function show(StockTransaction $transaction): Response

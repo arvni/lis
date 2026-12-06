@@ -26,6 +26,15 @@ class StockTransactionPolicy
         return $user->can('Inventory.Transactions.Approve Transaction');
     }
 
+    /**
+     * Change a transaction after it was approved. Its stock has already been
+     * booked, so this is a separate, higher clearance than approving.
+     */
+    public function editApproved(User $user): bool
+    {
+        return $user->can('Inventory.Transactions.Edit Approved Transaction');
+    }
+
     public function cancel(User $user): bool
     {
         return $user->can('Inventory.Transactions.Cancel Transaction');

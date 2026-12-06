@@ -6,6 +6,7 @@ use App\Domains\Inventory\Models\Item;
 use App\Domains\Inventory\Models\StockLot;
 use App\Domains\Inventory\Models\StockTransactionLine;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 readonly class StockCardService
 {
@@ -68,6 +69,9 @@ readonly class StockCardService
 
         $usableBase = (float) $usableLots->sum('quantity_base_units');
         $expiredBase = (float) $expiredLots->sum('quantity_base_units');
+        $valueOf = fn (Collection $lots) => round((float) $lots->sum(
+            fn (StockLot $lot) => (float) $lot->quantity_base_units * (float) $lot->unit_price_base
+        ), 3);
 
         return [
             'item' => $item,
@@ -79,6 +83,11 @@ readonly class StockCardService
             'expired_fmt' => $expiredBase > 0
                 ? $this->conversionService->formatStock($itemId, $expiredBase)
                 : null,
+            // Cost of what is on the shelf: base units × what one base unit cost
+            // when its lot was booked in. Lots booked in without a price add 0.
+            'total_value' => $valueOf($usableLots),
+            'expired_value' => $valueOf($expiredLots),
+            'unpriced_lots' => $lots->filter(fn (StockLot $lot) => (float) $lot->unit_price_base <= 0)->count(),
         ];
     }
 
@@ -98,10 +107,18 @@ readonly class StockCardService
         $expiredFilter = fn ($q) => $scoped($q)->expired();
         $onHandFilter = fn ($q) => $scoped($q)->onHand();
 
+        $value = DB::raw('quantity_base_units * unit_price_base');
+
         $query = Item::with(['defaultUnit', 'unitConversions'])
             ->active()
             ->withSum(['lots as usable_base_units' => $lotFilter], 'quantity_base_units')
-            ->withSum(['lots as expired_base_units' => $expiredFilter], 'quantity_base_units');
+            ->withSum(['lots as expired_base_units' => $expiredFilter], 'quantity_base_units')
+            ->withAggregate(['lots as usable_value' => $lotFilter], $value, 'sum')
+            ->withAggregate(['lots as expired_value' => $expiredFilter], $value, 'sum')
+            // Usable stock booked in without a price: its value is unknown, not zero.
+            ->withCount(['lots as unpriced_lots' => fn ($q) => $lotFilter($q)
+                ->where('quantity_base_units', '>', 0)
+                ->where('unit_price_base', '<=', 0)]);
 
         if ($locationId) {
             $query->whereHas('lots', $onHandFilter);
@@ -139,6 +156,9 @@ readonly class StockCardService
                 'total_base' => $total,
                 'expired_base' => $expired,
                 'has_expired' => $expired > 0,
+                'value' => round((float) ($item->usable_value ?? 0), 3),
+                'expired_value' => round((float) ($item->expired_value ?? 0), 3),
+                'unpriced_lots' => (int) $item->unpriced_lots,
                 'is_low_stock' => $item->minimum_stock_level > 0 && $total < (float) $item->minimum_stock_level,
             ];
         })

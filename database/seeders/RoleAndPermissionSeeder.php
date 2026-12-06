@@ -335,6 +335,7 @@ class RoleAndPermissionSeeder extends Seeder
                     'Create Transaction',
                     'Approve Transaction',
                     'Cancel Transaction',
+                    'Edit Approved Transaction',
                 ],
                 'PurchaseRequests' => [
                     'List Purchase Requests',

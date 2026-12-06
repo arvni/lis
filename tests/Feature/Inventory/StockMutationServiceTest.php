@@ -148,19 +148,7 @@ class StockMutationServiceTest extends TestCase
 
     public function test_apply_entry_unit_price_base_formula_with_different_units(): void
     {
-        // e.g. buying 2 boxes at 50 each, each box = 5 base units → price_base = 50/2*5 = 125 per base unit? No:
-        // unit_price_base = unit_price / quantity * quantity_base_units = 50 / 2 * 5 = 125 ... wait
-        // Actually the formula from source is: unit_price / quantity * quantity_base_units
-        // So 50 / 2 * 10 = 250? Let's check a clean example:
-        // unit_price=200, qty=4, qty_base=20 → 200/4*20 = 1000? That seems like total not per unit.
-        // Reading again: "unit_price_base = unit_price / qty * qty_base_units"
-        // So if unit_price=50 (price per purchasing unit), qty=2 (purchasing units), qty_base_units=10 (base units total)
-        // Then unit_price_base = 50/2*10 = 250 — that means price per base unit = 25? But formula gives 250 which is wrong.
-        // Actually this looks like total not per-base. But looking at the source code:
-        // $unitPriceBase = $line->unit_price / $line->quantity * $line->quantity_base_units;
-        // If unit_price=50 (per box), qty=2 boxes, qty_base=10 → per_base = 50/10 = 5 per base unit, total = 50*2=100
-        // The code computes: 50 / 2 * 10 = 250 ... this seems wrong conceptually but we test what code does, not what it should do.
-        // Simple test: unit_price=60, qty=3, qty_base_units=6 → expected = 60/3*6 = 120
+        // 3 boxes of 2 at 60 a box: 180 paid for 6 base units, so 30 a base unit.
         $tx = $this->makeEntryTransaction([
             'quantity'            => 3,
             'quantity_base_units' => 6,
@@ -171,8 +159,8 @@ class StockMutationServiceTest extends TestCase
 
         $lot = StockLot::where('item_id', $this->item->id)->first();
         $this->assertNotNull($lot);
-        $expected = 60.0 / 3.0 * 6.0; // = 120
-        $this->assertEqualsWithDelta($expected, (float) $lot->unit_price_base, 0.0001);
+        $this->assertEqualsWithDelta(30.0, (float) $lot->unit_price_base, 0.0001);
+        $this->assertSame($tx->lines->first()->id, $lot->source_line_id);
     }
 
     // -------------------------------------------------------------------------

@@ -25,11 +25,23 @@ import CalculateIcon from '@mui/icons-material/Calculate';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import PageHeader from '@/Components/PageHeader';
 import { StockBadge } from '../Components/StockBadge';
+import { formatMoney } from '../PurchaseRequests/Print/format';
 import RelocateDialog from '../Lots/RelocateDialog';
 
 const StockCard = () => {
     const { stockCard, stores, storeId, canRelocate = false } = usePage().props;
-    const { item, entries, lots, total_base, total_fmt, expired_base, expired_fmt } = stockCard;
+    const {
+        item,
+        entries,
+        lots,
+        total_base,
+        total_fmt,
+        expired_base,
+        expired_fmt,
+        total_value = 0,
+        expired_value = 0,
+        unpriced_lots = 0,
+    } = stockCard;
 
     // The lot whose stock is being moved — null when the dialog is closed.
     const [lotToMove, setLotToMove] = useState(null);
@@ -103,6 +115,21 @@ const StockCard = () => {
                                     {expired_fmt ||
                                         `${Number(expired_base).toFixed(2)} ${item.default_unit?.abbreviation}`}{' '}
                                     expired, not counted above
+                                </Typography>
+                            )}
+                            <Typography variant="body2" display="block" sx={{ mt: 1 }}>
+                                Value: <strong>{formatMoney(total_value)} OMR</strong>
+                                {expired_value > 0 && (
+                                    <Typography component="span" variant="caption" color="error">
+                                        {' '}
+                                        (+{formatMoney(expired_value)} expired)
+                                    </Typography>
+                                )}
+                            </Typography>
+                            {unpriced_lots > 0 && (
+                                <Typography variant="caption" color="warning.main" display="block">
+                                    {unpriced_lots} lot(s) booked in without a unit price count as
+                                    0.
                                 </Typography>
                             )}
                             <Box sx={{ mt: 1, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
@@ -344,6 +371,8 @@ const StockCard = () => {
                                         <TableCell>Brand</TableCell>
                                         <TableCell>Expiry</TableCell>
                                         <TableCell align="right">Qty</TableCell>
+                                        <TableCell align="right">Unit Cost</TableCell>
+                                        <TableCell align="right">Value (OMR)</TableCell>
                                         <TableCell>Location</TableCell>
                                         <TableCell sx={{ width: 64 }} />
                                     </TableRow>
@@ -431,6 +460,19 @@ const StockCard = () => {
                                                         {lot.quantity_base_units}
                                                     </Typography>
                                                 </TableCell>
+                                                <TableCell align="right">
+                                                    {Number(lot.unit_price_base) > 0
+                                                        ? Number(lot.unit_price_base)
+                                                              .toFixed(6)
+                                                              .replace(/\.?0+$/, '')
+                                                        : '—'}
+                                                </TableCell>
+                                                <TableCell align="right">
+                                                    {formatMoney(
+                                                        Number(lot.quantity_base_units) *
+                                                            Number(lot.unit_price_base),
+                                                    )}
+                                                </TableCell>
                                                 <TableCell>
                                                     <Typography
                                                         variant="body2"
@@ -472,7 +514,7 @@ const StockCard = () => {
                                     })}
                                     {lots.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                                            <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
                                                 <Typography color="text.secondary">
                                                     No lots on hand.
                                                 </Typography>

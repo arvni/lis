@@ -58,6 +58,8 @@ export const payloadFromSource = (line) => toPayloadLine(lineFromSource(line));
 
 // Build a line state object from an existing transaction line (loaded from server, for Edit)
 export const lineFromExisting = (line) => ({
+    // Kept so an approved edit can find the lots this line booked in.
+    id: line.id,
     _item: line.item ?? null,
     _unit: line.unit ?? null,
     _location: line.location ?? null,

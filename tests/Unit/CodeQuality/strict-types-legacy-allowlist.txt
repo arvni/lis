@@ -88,7 +88,6 @@ app/Domains/Inventory/Enums/StorageCondition.php
 app/Domains/Inventory/Enums/SupplierType.php
 app/Domains/Inventory/Enums/TransactionStatus.php
 app/Domains/Inventory/Enums/TransactionType.php
-app/Domains/Inventory/Exports/CurrentStockExport.php
 app/Domains/Inventory/Exports/ExpiryReportExport.php
 app/Domains/Inventory/Exports/TransactionHistoryExport.php
 app/Domains/Inventory/Imports/ItemsImport.php
@@ -156,7 +155,6 @@ app/Domains/Inventory/Requests/StoreUnitRequest.php
 app/Domains/Inventory/Requests/StoreWorkflowTemplateRequest.php
 app/Domains/Inventory/Requests/UpdateItemRequest.php
 app/Domains/Inventory/Requests/UpdatePurchaseRequestRequest.php
-app/Domains/Inventory/Requests/UpdateStockTransactionRequest.php
 app/Domains/Inventory/Requests/UpdateStoreRequest.php
 app/Domains/Inventory/Requests/UpdateSupplierRequest.php
 app/Domains/Inventory/Services/ItemService.php
