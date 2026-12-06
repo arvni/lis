@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domains\Inventory\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +13,16 @@ class StoreStockTransactionRequest extends FormRequest
         return true;
     }
 
+    /**
+     * An invoice number belongs to a supplier: without one it is dropped.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->filled('supplier_id')) {
+            $this->merge(['invoice_number' => null]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -19,6 +31,7 @@ class StoreStockTransactionRequest extends FormRequest
             'store_id'                   => 'required|exists:stores,id',
             'destination_store_id'       => 'nullable|exists:stores,id',
             'supplier_id'                => 'nullable|exists:suppliers,id',
+            'invoice_number'             => 'nullable|string|max:100',
             'notes'                      => 'nullable|string',
             'lines'                      => 'required|array|min:1',
             'lines.*.item_id'            => 'required|exists:items,id',

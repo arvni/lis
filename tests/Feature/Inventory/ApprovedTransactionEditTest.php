@@ -9,6 +9,7 @@ use App\Domains\Inventory\Enums\TransactionType;
 use App\Domains\Inventory\Models\Item;
 use App\Domains\Inventory\Models\ItemUnitConversion;
 use App\Domains\Inventory\Models\StockLot;
+use App\Domains\Inventory\Models\StockReconciliation;
 use App\Domains\Inventory\Models\StockTransaction;
 use App\Domains\Inventory\Models\Store;
 use App\Domains\Inventory\Models\Unit;
@@ -235,6 +236,74 @@ class ApprovedTransactionEditTest extends TestCase
 
         $this->assertEqualsWithDelta(160, (float) $this->homeLot()->quantity_base_units, 0.000001);
         $this->assertSame(LotStatus::ACTIVE, $this->homeLot()->status);
+    }
+
+    public function test_a_price_fix_leaves_stock_levels_alone_even_when_they_had_drifted(): void
+    {
+        $tx = $this->entry();
+        // The shelf already disagrees with the ledger (200) before the edit.
+        $this->homeLot()->update(['quantity_base_units' => 150]);
+
+        $this->update($tx, ['unit_price' => 9])->assertSessionHas('success', true);
+
+        $lot = $this->homeLot();
+        $this->assertEqualsWithDelta(150, (float) $lot->quantity_base_units, 0.000001);
+        $this->assertEqualsWithDelta(0.09, (float) $lot->unit_price_base, 0.000001);
+        $this->assertSame(0, StockReconciliation::count());
+    }
+
+    public function test_a_quantity_fix_moves_stock_only_by_its_own_difference(): void
+    {
+        $this->entry();
+        $export = $this->approved(TransactionType::EXPORT, [[
+            'item_id' => $this->item->id,
+            'unit_id' => $this->piece->id,
+            'quantity' => 50,
+        ]]);
+        // Ledger says 150 on the shelf; someone's count left 140.
+        $this->homeLot()->update(['quantity_base_units' => 140]);
+
+        $this->update($export, ['unit_id' => $this->piece->id, 'quantity' => 40, 'unit_price' => null])
+            ->assertSessionHas('success', true);
+
+        // 10 fewer went out, so 10 come back; the older drift of 10 stays.
+        $this->assertEqualsWithDelta(150, (float) $this->homeLot()->quantity_base_units, 0.000001);
+        $this->assertSame(1, StockReconciliation::count());
+    }
+
+    public function test_items_the_edit_does_not_change_are_left_alone(): void
+    {
+        $other = Item::create([
+            'item_code' => 'I-EDIT-002',
+            'name' => 'Gloves',
+            'department' => 'LAB',
+            'material_type' => 'PPE',
+            'storage_condition' => 'ROOM_TEMP',
+            'default_unit_id' => $this->piece->id,
+            'is_active' => true,
+        ]);
+        $tx = $this->approved(TransactionType::ENTRY, [
+            ['item_id' => $this->item->id, 'unit_id' => $this->piece->id, 'quantity' => 10, 'lot_number' => 'LOT-TIPS'],
+            ['item_id' => $other->id, 'unit_id' => $this->piece->id, 'quantity' => 10, 'lot_number' => 'LOT-GLOVES'],
+        ]);
+        $gloves = StockLot::where('item_id', $other->id)->sole();
+        $gloves->update(['quantity_base_units' => 7]); // drifted
+
+        $tx->load('lines');
+        [$tips, $glovesLine] = [$tx->lines[0], $tx->lines[1]];
+
+        $this->put(route('inventory.transactions.update', $tx->id), [
+            'transaction_date' => '2026-12-01',
+            'store_id' => $this->store->id,
+            'edit_reason' => 'Miscounted tips',
+            'lines' => [
+                ['id' => $tips->id, 'item_id' => $this->item->id, 'unit_id' => $this->piece->id, 'quantity' => 12, 'lot_number' => 'LOT-TIPS'],
+                ['id' => $glovesLine->id, 'item_id' => $other->id, 'unit_id' => $this->piece->id, 'quantity' => 10, 'lot_number' => 'LOT-GLOVES'],
+            ],
+        ])->assertSessionHas('success', true);
+
+        $this->assertEqualsWithDelta(12, (float) $this->homeLot()->quantity_base_units, 0.000001);
+        $this->assertEqualsWithDelta(7, (float) $gloves->fresh()->quantity_base_units, 0.000001);
     }
 
     public function test_the_store_of_an_approved_transaction_cannot_change(): void

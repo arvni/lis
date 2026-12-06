@@ -23,6 +23,7 @@ import LotSelect from '@/Pages/Inventory/Components/LotSelect';
 import BarcodeInput from '@/Pages/Inventory/Components/BarcodeInput';
 import BrandInput from '@/Pages/Inventory/Components/BrandInput';
 import FifoPreview from '@/Pages/Inventory/Components/FifoPreview';
+import { formatMoney } from '@/Pages/Inventory/PurchaseRequests/Print/format';
 
 const LineItemCard = ({
     line,
@@ -145,7 +146,43 @@ const LineItemCard = ({
                             autoFocus={line._barcode_locked}
                         />
                     </Grid>
-                    <Grid size={{ xs: 12, md: 5 }}>
+                    {isEntry && (
+                        <>
+                            <Grid size={{ xs: 6, md: 3 }}>
+                                <TextField
+                                    size="small"
+                                    type="number"
+                                    fullWidth
+                                    // The price is per the unit chosen above (per box, not
+                                    // per piece), so say which.
+                                    label={`Unit Price (OMR per ${line._unit?.name ?? 'unit'})`}
+                                    value={line.unit_price ?? ''}
+                                    onChange={(e) => onUpdate('unit_price', e.target.value)}
+                                    slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                                    error={!!errors[`lines.${idx}.unit_price`]}
+                                    helperText={errors[`lines.${idx}.unit_price`]}
+                                />
+                            </Grid>
+                            <Grid size={{ xs: 6, md: 2 }}>
+                                <TextField
+                                    size="small"
+                                    fullWidth
+                                    label="Line Total (OMR)"
+                                    value={
+                                        line.unit_price !== '' && line.unit_price != null
+                                            ? formatMoney(
+                                                  (Number(line.quantity) || 0) *
+                                                      Number(line.unit_price),
+                                              )
+                                            : ''
+                                    }
+                                    placeholder="—"
+                                    slotProps={{ input: { readOnly: true } }}
+                                />
+                            </Grid>
+                        </>
+                    )}
+                    <Grid size={{ xs: 12, md: isEntry ? 7 : 5 }}>
                         <LocationSelect
                             size="small"
                             storeId={storeId}
@@ -209,19 +246,6 @@ const LineItemCard = ({
                                     }
                                 />
                             </Tooltip>
-                        </Grid>
-                    )}
-                    {isEntry && (
-                        <Grid size={{ xs: 6, md: 2 }}>
-                            <TextField
-                                size="small"
-                                type="number"
-                                fullWidth
-                                label="Unit Price"
-                                value={line.unit_price}
-                                onChange={(e) => onUpdate('unit_price', e.target.value)}
-                                slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-                            />
                         </Grid>
                     )}
                     {showExpiry && (

@@ -1,11 +1,4 @@
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    Grid,
-    MenuItem,
-    TextField,
-} from '@mui/material';
+import { Card, CardContent, CardHeader, Grid, MenuItem, TextField } from '@mui/material';
 import SupplierSelect from '@/Pages/Inventory/Components/SupplierSelect';
 
 const TransactionDetailsCard = ({
@@ -93,8 +86,26 @@ const TransactionDetailsCard = ({
                             value={supplierObj}
                             onChange={(s) => {
                                 setSupplierObj(s);
-                                setData('supplier_id', s?.id ?? '');
+                                setData((current) => ({
+                                    ...current,
+                                    supplier_id: s?.id ?? '',
+                                    // An invoice number belongs to the supplier it came from.
+                                    invoice_number: s ? current.invoice_number : '',
+                                }));
                             }}
+                        />
+                    </Grid>
+                )}
+                {isEntry && supplierObj && (
+                    <Grid size={{ xs: 12, md: 4 }}>
+                        <TextField
+                            fullWidth
+                            label="Supplier Invoice No (optional)"
+                            value={data.invoice_number ?? ''}
+                            onChange={(e) => setData('invoice_number', e.target.value)}
+                            error={!!errors.invoice_number}
+                            helperText={errors.invoice_number}
+                            slotProps={{ htmlInput: { maxLength: 100 } }}
                         />
                     </Grid>
                 )}
