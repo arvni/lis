@@ -150,3 +150,25 @@ describe('Acceptance/Show sync with provider', () => {
         );
     });
 });
+
+describe('Acceptance/Show resend report SMS', () => {
+    it('is hidden unless the report message can be resent', () => {
+        renderShow();
+
+        expect(screen.queryByText('Resend Report SMS')).toBeNull();
+    });
+
+    it('posts to the resend endpoint and reports why nothing was sent', () => {
+        renderShow({ canResendReportMessage: true });
+
+        fireEvent.click(screen.getByText('Resend Report SMS'));
+
+        const [url, data, options] = vi.mocked(router.post).mock.calls[0];
+        expect(url).toBe('/acceptances.resendReportMessage/5');
+        expect(data).toEqual({});
+        options.onError({ resend: 'The patient has no phone number.' });
+        expect(enqueueSnackbar).toHaveBeenCalledWith('The patient has no phone number.', {
+            variant: 'error',
+        });
+    });
+});

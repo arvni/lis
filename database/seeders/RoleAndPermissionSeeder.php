@@ -191,6 +191,7 @@ class RoleAndPermissionSeeder extends Seeder
                     'Toggle Sampleless Acceptance Item',
                     'Check Status',
                     'Sync With Provider',
+                    'Resend Report Message',
                     'Update Priority',
                     'Edit Invoiced Acceptance',
                     'Edit Item Prices',

@@ -223,6 +223,7 @@ class Acceptance extends Model
             ->where('tag', 'prescription');
     }
 
+    /** @return HasManyDeep<Sample, $this> */
     public function samples(): HasManyDeep
     {
         return $this->hasManyDeep(

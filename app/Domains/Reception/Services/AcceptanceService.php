@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domains\Reception\Services;
 
-
 use App\Domains\Document\Enums\DocumentTag;
 use App\Domains\Laboratory\Enums\TestType;
 use App\Domains\Reception\Adapters\BillingAdapter;
@@ -15,10 +14,10 @@ use App\Domains\Reception\DTOs\AcceptanceDTO;
 use App\Domains\Reception\DTOs\AcceptanceItemDTO;
 use App\Domains\Reception\Enums\AcceptanceItemStateStatus;
 use App\Domains\Reception\Enums\AcceptanceStatus;
-use App\Domains\Reception\Events\AcceptanceCardReleasedEvent;
 use App\Domains\Reception\Events\AcceptanceCancelledEvent;
-use App\Domains\Reception\Events\AcceptanceItemsChangedEvent;
+use App\Domains\Reception\Events\AcceptanceCardReleasedEvent;
 use App\Domains\Reception\Events\AcceptanceDeletedEvent;
+use App\Domains\Reception\Events\AcceptanceItemsChangedEvent;
 use App\Domains\Reception\Events\AcceptanceRestoredEvent;
 use App\Domains\Reception\Exceptions\AcceptanceItemTestNotChangeableException;
 use App\Domains\Reception\Exceptions\AcceptanceNotDeletableException;
@@ -35,6 +34,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -59,20 +59,21 @@ class AcceptanceService
     protected string $phonePattern = "/^((\+|00)?968)?[279]\d{7}$/i";
 
     private readonly AcceptanceStatusService $statusService;
+
     private readonly AcceptanceBarcodeService $barcodeService;
+
     private readonly BillingAdapter $billingAdapter;
 
     public function __construct(
-        private readonly AcceptanceRepository  $acceptanceRepository,
+        private readonly AcceptanceRepository $acceptanceRepository,
         private readonly AcceptanceItemService $acceptanceItemService,
-        private readonly LaboratoryAdapter     $laboratoryAdapter,
-        private readonly SettingAdapter        $settingAdapter,
-        private readonly ReferrerAdapter       $referrerAdapter,
-        ?AcceptanceStatusService               $statusService = null,
-        ?AcceptanceBarcodeService              $barcodeService = null,
-        ?BillingAdapter                        $billingAdapter = null,
-    )
-    {
+        private readonly LaboratoryAdapter $laboratoryAdapter,
+        private readonly SettingAdapter $settingAdapter,
+        private readonly ReferrerAdapter $referrerAdapter,
+        ?AcceptanceStatusService $statusService = null,
+        ?AcceptanceBarcodeService $barcodeService = null,
+        ?BillingAdapter $billingAdapter = null,
+    ) {
         // Status decisions and barcode grouping were split out of this service
         // (improvement-plan #26). They reuse this service's own dependencies so
         // existing callers — including tests that build the service with the five
@@ -84,7 +85,7 @@ class AcceptanceService
             $referrerAdapter,
             $this->billingAdapter,
         );
-        $this->barcodeService = $barcodeService ?? new AcceptanceBarcodeService();
+        $this->barcodeService = $barcodeService ?? new AcceptanceBarcodeService;
     }
 
     public function listAcceptances(array $queryData): LengthAwarePaginator
@@ -92,19 +93,19 @@ class AcceptanceService
         return $this->acceptanceRepository->ListAcceptances($queryData);
     }
 
-    public function exportAcceptances(array $queryData): \Illuminate\Support\Collection
+    public function exportAcceptances(array $queryData): Collection
     {
         return $this->acceptanceRepository->exportAcceptances($queryData);
     }
 
-    public function getReferrerAcceptanceReported(int|string $referrer_id, mixed $date): \Illuminate\Support\Collection
+    public function getReferrerAcceptanceReported(int|string $referrer_id, mixed $date): Collection
     {
         return $this->acceptanceRepository->getReported($referrer_id, $date);
     }
 
     public function listSampleCollections(array $queryData): LengthAwarePaginator
     {
-        $minAllowablePaymentPercentage = (float)$this->settingAdapter->getSettingByClassAndKey('Payment', 'minPayment');
+        $minAllowablePaymentPercentage = (float) $this->settingAdapter->getSettingByClassAndKey('Payment', 'minPayment');
 
         return $this->acceptanceRepository->listSampleCollection($queryData, $minAllowablePaymentPercentage);
     }
@@ -122,10 +123,7 @@ class AcceptanceService
     /**
      * Approve financial check for an acceptance
      *
-     * @param Acceptance $acceptance
-     * @param int $userId
-     * @param bool $allowWithoutInvoice Reviewer acknowledged the missing invoice in the confirmation dialog.
-     * @return Acceptance
+     * @param  bool  $allowWithoutInvoice  Reviewer acknowledged the missing invoice in the confirmation dialog.
      *
      * @throws AcceptanceNotFinanciallyApprovableException
      */
@@ -136,7 +134,7 @@ class AcceptanceService
         // acknowledgement. The confirmation dialog is where that is given; the
         // default refuses, so a request that never saw the dialog cannot slip
         // an unbilled acceptance through.
-        if (!$acceptance->invoice_id && !$allowWithoutInvoice) {
+        if (! $acceptance->invoice_id && ! $allowWithoutInvoice) {
             throw AcceptanceNotFinanciallyApprovableException::missingInvoice($acceptance->id);
         }
 
@@ -149,14 +147,14 @@ class AcceptanceService
 
         // Finance signs off on money received: an invoice with a balance still
         // owing holds the acceptance back until it is fully paid.
-        if ($acceptance->invoice_id && !$this->billingAdapter->isInvoiceFullyPaid($acceptance->invoice_id)) {
+        if ($acceptance->invoice_id && ! $this->billingAdapter->isInvoiceFullyPaid($acceptance->invoice_id)) {
             throw AcceptanceNotFinanciallyApprovableException::notFullyPaid($acceptance->id);
         }
 
         $acceptance = $this->acceptanceRepository->updateAcceptance($acceptance, [
             'financial_approved' => true,
             'financial_approved_by' => $userId,
-            'financial_approved_at' => now()
+            'financial_approved_at' => now(),
         ]);
 
         // The acceptance was parked at WAITING_FOR_FINANCIAL_APPROVAL waiting for
@@ -178,21 +176,21 @@ class AcceptanceService
     {
         return DB::transaction(function () use ($acceptanceDTO): Acceptance {
             $acceptance = $this->acceptanceRepository
-                ->createAcceptance(Arr::except($acceptanceDTO->toArray(), ["acceptance_items"]));
+                ->createAcceptance(Arr::except($acceptanceDTO->toArray(), ['acceptance_items']));
 
             if ($acceptanceDTO->consultationId) {
-                $test = $this->settingAdapter->getSettingByClassAndKey("Acceptance", "defaultConsultationMethod");
-                if ($test && isset($test["id"])) {
-                    $test = $this->laboratoryAdapter->getTestById((int)$test["id"]);
+                $test = $this->settingAdapter->getSettingByClassAndKey('Acceptance', 'defaultConsultationMethod');
+                if ($test && isset($test['id'])) {
+                    $test = $this->laboratoryAdapter->getTestById((int) $test['id']);
                     if ($test) {
                         $methodTest = $test->methodTests->first();
-                        $acceptanceDTO->acceptanceItems["tests"][] = [
+                        $acceptanceDTO->acceptanceItems['tests'][] = [
                             'method_test' => $methodTest,
-                            "price" => $methodTest->method->price,
+                            'price' => $methodTest->method->price,
                             'discount' => 0,
                             [],
-                            "samples" => [["patients" => [["id" => $acceptanceDTO->patientId]]]],
-                            "customParameters" => []
+                            'samples' => [['patients' => [['id' => $acceptanceDTO->patientId]]]],
+                            'customParameters' => [],
                         ];
                     }
                 }
@@ -200,9 +198,11 @@ class AcceptanceService
 
             $acceptanceItems = $this->prepareAcceptanceItems($acceptance, $acceptanceDTO->acceptanceItems);
             foreach ($acceptanceItems as $acceptanceItem) {
-                if (!$acceptanceItem->deleted)
+                if (! $acceptanceItem->deleted) {
                     $this->acceptanceItemService->storeAcceptanceItem($acceptanceItem);
+                }
             }
+
             return $acceptance;
         });
     }
@@ -216,46 +216,49 @@ class AcceptanceService
     {
         $referrerId = $acceptance->referrer_id;
         $acceptance->load([
-            "patient" => function ($query) {
+            'patient' => function ($query) {
                 $query->with([
-                    "ownedDocuments" => function ($q) {
-                        $q->where("Tag", DocumentTag::DOCUMENT);
+                    'ownedDocuments' => function ($q) {
+                        $q->where('Tag', DocumentTag::DOCUMENT);
                     }]);
             },
-            "acceptanceItems" => function ($q) use ($referrerId) {
+            'acceptanceItems' => function ($q) use ($referrerId) {
                 $q->with([
-                    "methodTest" => function ($methodTestQuery) use ($referrerId) {
+                    'methodTest' => function ($methodTestQuery) use ($referrerId) {
                         $methodTestQuery
                             ->with([
-                                "test" => function ($testQuery) use ($referrerId) {
-                                    $with = ["methodTests.method"];
+                                'test' => function ($testQuery) use ($referrerId) {
+                                    $with = ['methodTests.method'];
                                     if ($referrerId) {
-                                        $with["referrerTests"] = function ($query) use ($referrerId) {
-                                            $query->where("referrer_id", $referrerId);
+                                        $with['referrerTests'] = function ($query) use ($referrerId) {
+                                            $query->where('referrer_id', $referrerId);
                                         };
                                     }
                                     $testQuery->with($with);
                                 },
-                                "method.test.sampleTypes",
+                                'method.test.sampleTypes',
                             ]);
                     },
-                    "patients",
-                    "latestState",
-                    "activeSamples",
+                    'patients',
+                    'latestState',
+                    'activeSamples',
                 ]);
             },
-            "invoice.payments.cashier",
-            "invoice.payments.payer",
-            "invoice.owner",
-            "prescription",
-            "consultation.patient",
-            "consultation.consultant",
-            "doctor",
-            "referrer",
-            "acceptor",
-            "sampler:name,id",
-            "tags"
+            'invoice.payments.cashier',
+            'invoice.payments.payer',
+            'invoice.owner',
+            'prescription',
+            'consultation.patient',
+            'consultation.consultant',
+            'doctor',
+            'referrer',
+            'referrerOrders',
+            'samples.sampleType',
+            'acceptor',
+            'sampler:name,id',
+            'tags',
         ]);
+
         return $acceptance;
     }
 
@@ -280,7 +283,7 @@ class AcceptanceService
                 case 0: // Patient Information
                     // Update only step information
                     $this->acceptanceRepository->updateAcceptance($acceptance, [
-                        'step' => min($acceptanceDTO->step + 1, 5)
+                        'step' => min($acceptanceDTO->step + 1, 5),
                     ]);
                     break;
 
@@ -304,7 +307,7 @@ class AcceptanceService
                     // Process data for tests only
                     $this->processTestsData($acceptance, $acceptanceDTO);
                     $this->acceptanceRepository->updateAcceptance($acceptance, [
-                        'step' => min($acceptanceDTO->step + 1, 5)
+                        'step' => min($acceptanceDTO->step + 1, 5),
                     ]);
                     break;
 
@@ -317,8 +320,8 @@ class AcceptanceService
                 default:
                     $finalizedStatus = $this->resolveFinalizedStatus($acceptance);
                     $acceptance = $this->acceptanceRepository->updateAcceptance($acceptance, [
-                        "step" => 5,
-                        "waiting_for_pooling" => $acceptanceDTO->waitingForPooling,
+                        'step' => 5,
+                        'waiting_for_pooling' => $acceptanceDTO->waitingForPooling,
                     ]);
                     // Through the status service, not the repository: a status
                     // change has to mirror onto the linked referrer orders and
@@ -345,21 +348,17 @@ class AcceptanceService
 
     /**
      * Process and update doctor and referral information
-     *
-     * @param Acceptance $acceptance
-     * @param AcceptanceDTO $acceptanceDTO
-     * @return void
      */
     private function processDoctorReferralData(Acceptance $acceptance, AcceptanceDTO $acceptanceDTO): void
     {
         // Process doctor data
-        if (isset($acceptanceDTO->doctor) && !empty($acceptanceDTO->doctor["name"])) {
-            if (!isset($acceptanceDTO->doctor["id"])) {
+        if (isset($acceptanceDTO->doctor) && ! empty($acceptanceDTO->doctor['name'])) {
+            if (! isset($acceptanceDTO->doctor['id'])) {
                 // Create or get doctor and update the DTO
                 $doctor = $this->laboratoryAdapter->createOrGetDoctor($acceptanceDTO->doctor);
                 $acceptanceDTO->doctorId = $doctor->id;
             } else {
-                $acceptanceDTO->doctorId = $acceptanceDTO->doctor["id"];
+                $acceptanceDTO->doctorId = $acceptanceDTO->doctor['id'];
             }
         }
 
@@ -381,10 +380,6 @@ class AcceptanceService
 
     /**
      * Process and update tests and panels data
-     *
-     * @param Acceptance $acceptance
-     * @param AcceptanceDTO $acceptanceDTO
-     * @return void
      */
     private function processTestsData(Acceptance $acceptance, AcceptanceDTO $acceptanceDTO): void
     {
@@ -392,7 +387,7 @@ class AcceptanceService
         $this->acceptanceRepository->updateAcceptance($acceptance, ['step' => $acceptanceDTO->step]);
 
         // If no acceptance items, exit early
-        if (!isset($acceptanceDTO->acceptanceItems)) {
+        if (! isset($acceptanceDTO->acceptanceItems)) {
             return;
         }
 
@@ -400,16 +395,17 @@ class AcceptanceService
         $acceptanceItems = $this->prepareAcceptanceItems($acceptance, $acceptanceDTO->acceptanceItems);
         $updatedAcceptanceItems = [];
         foreach ($acceptanceItems as $acceptanceItemData) {
-            if (!$acceptanceItemData->deleted) {
+            if (! $acceptanceItemData->deleted) {
                 $acceptanceItem = $this->acceptanceItemService->findAcceptanceItemById($acceptanceItemData->id);
-                if ($acceptanceItem)
+                if ($acceptanceItem) {
                     $updatedAcceptanceItems[] = $this->acceptanceItemService->updateAcceptanceItem($acceptanceItem, $acceptanceItemData);
-                else
+                } else {
                     $updatedAcceptanceItems[] = $this->acceptanceItemService->storeAcceptanceItem($acceptanceItemData);
+                }
             }
         }
         // Remove items not in the update
-        $acceptance->acceptanceItems()->whereNotIn("id", collect($updatedAcceptanceItems)->pluck("id")->toArray())->delete();
+        $acceptance->acceptanceItems()->whereNotIn('id', collect($updatedAcceptanceItems)->pluck('id')->toArray())->delete();
 
         $this->referrerAdapter->syncOrdersForAcceptance($acceptance);
     }
@@ -426,9 +422,8 @@ class AcceptanceService
      * everything hanging off it — see noteTestChange() for the one case where
      * that is refused.
      *
-     * @param Acceptance $acceptance
-     * @param array $acceptanceItems editor payload: ["tests" => [...], "panels" => [...]]
-     * @return void
+     * @param  array  $acceptanceItems  editor payload: ["tests" => [...], "panels" => [...]]
+     *
      * @throws AcceptanceItemTestNotChangeableException
      * @throws Throwable
      */
@@ -437,11 +432,11 @@ class AcceptanceService
         DB::transaction(function () use ($acceptance, $acceptanceItems): void {
             $prepared = $this->prepareAcceptanceItems($acceptance, $acceptanceItems);
             foreach ($prepared as $dto) {
-                if ($dto->deleted || !$dto->id) {
+                if ($dto->deleted || ! $dto->id) {
                     continue;
                 }
                 $existing = $this->acceptanceItemService->findAcceptanceItemById($dto->id);
-                if ($existing && (int)$existing->acceptance_id === (int)$acceptance->id) {
+                if ($existing && (int) $existing->acceptance_id === (int) $acceptance->id) {
                     $this->carryOverTimeline($existing, $dto);
                     $this->noteTestChange($existing, $dto);
                     $this->acceptanceItemService->updateAcceptanceItem($existing, $dto);
@@ -460,12 +455,12 @@ class AcceptanceService
     private function carryOverTimeline(AcceptanceItem $acceptanceItem, AcceptanceItemDTO $dto): void
     {
         $existingTimeline = $acceptanceItem->timeline;
-        if (!is_array($existingTimeline)) {
-            $existingTimeline = json_decode($existingTimeline ?? "[]", true) ?? [];
+        if (! is_array($existingTimeline)) {
+            $existingTimeline = json_decode($existingTimeline ?? '[]', true) ?? [];
         }
 
         $entries = array_map(
-            static fn (string $message): string => str_replace("Created By", "Edited By", $message),
+            static fn (string $message): string => str_replace('Created By', 'Edited By', $message),
             $dto->timeline ?? []
         );
 
@@ -482,7 +477,7 @@ class AcceptanceService
      */
     private function noteTestChange(AcceptanceItem $acceptanceItem, AcceptanceItemDTO $dto): void
     {
-        if ((int)$acceptanceItem->method_test_id === $dto->methodTestId) {
+        if ((int) $acceptanceItem->method_test_id === $dto->methodTestId) {
             return;
         }
 
@@ -502,7 +497,7 @@ class AcceptanceService
         // collide with it on the same to-the-second timeline key.
         $lastKey = $dto->timeline ? array_key_last($dto->timeline) : null;
         if ($lastKey === null) {
-            $dto->timeline[now()->format("Y-m-d H:i:s")] = "Test changed from $from to $to";
+            $dto->timeline[now()->format('Y-m-d H:i:s')] = "Test changed from $from to $to";
 
             return;
         }
@@ -512,10 +507,6 @@ class AcceptanceService
 
     /**
      * Process and update sampling and delivery data
-     *
-     * @param Acceptance $acceptance
-     * @param AcceptanceDTO $acceptanceDTO
-     * @return void
      */
     private function processSamplingDeliveryData(Acceptance $acceptance, AcceptanceDTO $acceptanceDTO): void
     {
@@ -550,7 +541,7 @@ class AcceptanceService
      */
     public function deleteAcceptance(Acceptance $acceptance): void
     {
-        if (!in_array($acceptance->status, self::DELETABLE_STATUSES, true)) {
+        if (! in_array($acceptance->status, self::DELETABLE_STATUSES, true)) {
             throw new AcceptanceNotDeletableException($acceptance->status);
         }
 
@@ -572,7 +563,7 @@ class AcceptanceService
      */
     public function restoreAcceptance(Acceptance $acceptance): void
     {
-        if (!$acceptance->trashed()) {
+        if (! $acceptance->trashed()) {
             throw new AcceptanceNotDeletedException;
         }
 
@@ -600,7 +591,7 @@ class AcceptanceService
         $finalizedStatus = $this->resolveFinalizedStatus($acceptance);
 
         $this->acceptanceRepository->updateAcceptance($acceptance, [
-            "invoice_id" => $invoiceId,
+            'invoice_id' => $invoiceId,
         ]);
 
         // Through the status service, not the repository: a status change has to
@@ -675,7 +666,7 @@ class AcceptanceService
             return $acceptance->status;
         }
 
-        if (!$acceptance->referred) {
+        if (! $acceptance->referred) {
             return AcceptanceStatus::WAITING_FOR_PAYMENT;
         }
 
@@ -701,11 +692,6 @@ class AcceptanceService
 
     /**
      * Publish all unpublished reports for an acceptance
-     *
-     * @param Acceptance $acceptance
-     * @param int $publisherId
-     * @param bool $silentlyPublish
-     * @return Acceptance
      */
     public function publishAcceptance(Acceptance $acceptance, int $publisherId, bool $silentlyPublish = false): Acceptance
     {
@@ -715,7 +701,7 @@ class AcceptanceService
                 'acceptanceItems' => function ($q) {
                     $q->where('reportless', false)
                         ->with('report');
-                }
+                },
             ]);
 
             $publishedAt = now();
@@ -723,12 +709,12 @@ class AcceptanceService
 
             // Publish all unpublished reports
             foreach ($acceptance->acceptanceItems as $acceptanceItem) {
-                if (!$acceptanceItem->reportless && $acceptanceItem->report && !$acceptanceItem->report->published_at) {
+                if (! $acceptanceItem->reportless && $acceptanceItem->report && ! $acceptanceItem->report->published_at) {
                     $report = $acceptanceItem->report;
-                    Report::where("id", $report->id)
+                    Report::where('id', $report->id)
                         ->update([
                             'published_at' => $publishedAt,
-                            'publisher_id' => $publisherId
+                            'publisher_id' => $publisherId,
                         ]);
 
                     // Update timeline
@@ -757,6 +743,16 @@ class AcceptanceService
         return $this->referrerAdapter->syncOrCreateForAcceptance($acceptance);
     }
 
+    /**
+     * Send the patient the "your report is ready" message again, from the acceptance page.
+     *
+     * @return array{sent: bool, reason?: string}
+     */
+    public function resendReportMessage(Acceptance $acceptance): array
+    {
+        return $this->statusService->resendPublishedNotification($acceptance);
+    }
+
     public function checkAndUpdateAcceptanceStatus(Acceptance $acceptance): void
     {
         $this->statusService->checkAndUpdateAcceptanceStatus($acceptance);
@@ -769,84 +765,80 @@ class AcceptanceService
 
     /**
      * Prepare acceptance items for update
-     *
-     * @param Acceptance $acceptance
-     * @param array $acceptanceItems
-     * @return array
      */
-
     private function prepareAcceptanceItems(Acceptance $acceptance, array $acceptanceItems): array
     {
         $output = [];
-        if (isset($acceptanceItems['tests']) && $acceptanceItems['tests'] && is_array($acceptanceItems['tests']) && count($acceptanceItems["tests"])) {
-            foreach ($acceptanceItems["tests"] as $acceptance_item) {
+        if (isset($acceptanceItems['tests']) && $acceptanceItems['tests'] && is_array($acceptanceItems['tests']) && count($acceptanceItems['tests'])) {
+            foreach ($acceptanceItems['tests'] as $acceptance_item) {
                 $isService = ($acceptance_item['method_test']['test']['type'] ?? null) === TestType::SERVICE->value;
                 $output[] = new AcceptanceItemDTO(
                     $acceptance->id,
-                    (int)$acceptance_item['method_test']['id'],
-                    (float)$acceptance_item["price"],
-                    (float)$acceptance_item['discount'],
-                    array_merge(($acceptance_item["customParameters"] ?? []), Arr::except($acceptance_item, ["method_test", "price", "discount", "patients", "timeLine", "id", "customParameters", "sampleless"])),
-                    !($acceptance_item['timeLine'] ?? null) ? [
-                        Carbon::now()->format("Y-m-d H:i:s") => "Created By " . auth()->user()->name,
+                    (int) $acceptance_item['method_test']['id'],
+                    (float) $acceptance_item['price'],
+                    (float) $acceptance_item['discount'],
+                    array_merge(($acceptance_item['customParameters'] ?? []), Arr::except($acceptance_item, ['method_test', 'price', 'discount', 'patients', 'timeLine', 'id', 'customParameters', 'sampleless'])),
+                    ! ($acceptance_item['timeLine'] ?? null) ? [
+                        Carbon::now()->format('Y-m-d H:i:s') => 'Created By '.auth()->user()->name,
                     ] : [
                         ...$acceptance_item['timeLine'],
-                        Carbon::now()->format("Y-m-d H:i:s") => "Edited By " . auth()->user()->name,
+                        Carbon::now()->format('Y-m-d H:i:s') => 'Edited By '.auth()->user()->name,
                     ],
-                    $isService ? 0 : (int)($acceptance_item["no_sample"] ?? 1),
-                    $acceptance_item["id"] ?? null,
+                    $isService ? 0 : (int) ($acceptance_item['no_sample'] ?? 1),
+                    $acceptance_item['id'] ?? null,
                     null,
-                    $acceptance_item["deleted"] ?? false,
-                    $isService || ($acceptance_item["sampleless"] ?? false),
-                    $isService || ($acceptance_item["reportless"] ?? false),
+                    $acceptance_item['deleted'] ?? false,
+                    $isService || ($acceptance_item['sampleless'] ?? false),
+                    $isService || ($acceptance_item['reportless'] ?? false),
                 );
             }
         }
         if (isset($acceptanceItems['panels']) && is_array($acceptanceItems['panels'])) {
             foreach ($acceptanceItems['panels'] as $panelData) {
-                if (isset($panelData["acceptanceItems"]) && is_array($panelData["acceptanceItems"])) {
+                if (isset($panelData['acceptanceItems']) && is_array($panelData['acceptanceItems'])) {
                     $panelID = Str::uuid()->toString();
-                    $panelSampleless = $panelData["sampleless"] ?? false;
-                    $panelReportless = $panelData["reportless"] ?? false;
+                    $panelSampleless = $panelData['sampleless'] ?? false;
+                    $panelReportless = $panelData['reportless'] ?? false;
                     // Split the panel totals so the item shares add back up to the
                     // panel price/discount even when they do not divide evenly.
-                    $panelItemCount = count($panelData["acceptanceItems"]);
+                    $panelItemCount = count($panelData['acceptanceItems']);
                     $panelPrices = AmountDistributor::distribute(
-                        (float)$panelData['price'],
+                        (float) $panelData['price'],
                         $panelItemCount,
                         AmountDistributor::PRICE_DECIMALS
                     );
                     $panelDiscounts = AmountDistributor::distributeCapped(
-                        (float)$panelData['discount'],
+                        (float) $panelData['discount'],
                         $panelPrices,
                         AmountDistributor::DISCOUNT_DECIMALS
                     );
-                    foreach (array_values($panelData["acceptanceItems"]) as $itemIndex => $item) {
-                        $itemSampleless = $panelSampleless || ($item["sampleless"] ?? false);
+                    foreach (array_values($panelData['acceptanceItems']) as $itemIndex => $item) {
+                        $itemSampleless = $panelSampleless || ($item['sampleless'] ?? false);
                         $isService = ($item['method_test']['test']['type'] ?? null) === TestType::SERVICE->value;
                         $output[] = new AcceptanceItemDTO(
                             $acceptance->id,
-                            (int)$item['method_test']['id'],
+                            (int) $item['method_test']['id'],
                             $panelPrices[$itemIndex],
                             $panelDiscounts[$itemIndex],
-                            array_merge(($item["customParameters"] ?? []), Arr::except($item, ["method_test", "price", "discount", "patients", "timeLine", "id", "customParameters", "sampleless"])),
-                            !($item['timeLine'] ?? null) ? [
-                                Carbon::now()->format("Y-m-d H:i:s") => "Created By " . auth()->user()->name,
+                            array_merge(($item['customParameters'] ?? []), Arr::except($item, ['method_test', 'price', 'discount', 'patients', 'timeLine', 'id', 'customParameters', 'sampleless'])),
+                            ! ($item['timeLine'] ?? null) ? [
+                                Carbon::now()->format('Y-m-d H:i:s') => 'Created By '.auth()->user()->name,
                             ] : [
                                 ...$item['timeLine'],
-                                Carbon::now()->format("Y-m-d H:i:s") => "Edited By " . auth()->user()->name,
+                                Carbon::now()->format('Y-m-d H:i:s') => 'Edited By '.auth()->user()->name,
                             ],
-                            $isService ? 0 : (int)($item["no_sample"] ?? 1),
-                            $item["id"] ?? null,
+                            $isService ? 0 : (int) ($item['no_sample'] ?? 1),
+                            $item['id'] ?? null,
                             $panelID,
-                            $panelData["deleted"] ?? false,
+                            $panelData['deleted'] ?? false,
                             $isService || $itemSampleless,
-                            $isService || $panelReportless || ($item["reportless"] ?? false),
+                            $isService || $panelReportless || ($item['reportless'] ?? false),
                         );
                     }
                 }
             }
         }
+
         return $output;
     }
 
@@ -861,9 +853,9 @@ class AcceptanceService
         // synchronous DB write, so the dispatch belongs inside the transaction.
         DB::transaction(function () use ($acceptance): void {
             $this->acceptanceRepository->updateAcceptance($acceptance, [
-                "status" => AcceptanceStatus::CANCELLED
+                'status' => AcceptanceStatus::CANCELLED,
             ]);
-            $acceptance->acceptanceItemStates()->update(["status" => AcceptanceItemStateStatus::REJECTED]);
+            $acceptance->acceptanceItemStates()->update(['status' => AcceptanceItemStateStatus::REJECTED]);
             AcceptanceCardReleasedEvent::dispatch($acceptance->id, 'Acceptance cancelled');
             if ($acceptance->invoice_id) {
                 AcceptanceCancelledEvent::dispatch($acceptance->invoice_id);
@@ -874,30 +866,26 @@ class AcceptanceService
     /**
      * Prepare acceptance data for editing, including organized items
      *
-     * @param Acceptance $acceptance
-     * @param null $step
-     * @return array
+     * @param  null  $step
      */
     public function prepareAcceptanceForEdit(Acceptance $acceptance, $step = null): array
     {
         // Get base acceptance data
         $acceptanceData = $this->showAcceptance($acceptance)->toArray();
         if ($acceptance->status !== AcceptanceStatus::PENDING) {
-            $acceptanceData["step"] = $step ?? 5;
+            $acceptanceData['step'] = $step ?? 5;
         }
 
         // Process and organize acceptance items
         $acceptanceData['acceptanceItems'] = $this->organizeAcceptanceItems(
             $acceptanceData['acceptance_items']
         );
+
         return $acceptanceData;
     }
 
     /**
      * Organize acceptance items by type for editing interface
-     *
-     * @param array $acceptanceItems
-     * @return array
      */
     public function organizeAcceptanceItems(array $acceptanceItems): array
     {
@@ -906,11 +894,10 @@ class AcceptanceService
         $tests = $groupedItems->get(TestType::TEST->value, collect());
         $services = $groupedItems->get(TestType::SERVICE->value, collect());
 
-
         // Build final structure
         return [
-            "tests" => [...$tests, ...$services],
-            "panels" => $groupedItems->get(TestType::PANEL->value, []),
+            'tests' => [...$tests, ...$services],
+            'panels' => $groupedItems->get(TestType::PANEL->value, []),
         ];
     }
 

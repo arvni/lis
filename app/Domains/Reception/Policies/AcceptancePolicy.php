@@ -8,60 +8,69 @@ use App\Domains\User\Models\User;
 
 class AcceptancePolicy
 {
-        /**
-         * Determine whether the user can view any models.
-         */
-        public function viewAny(User $authUser): bool
+    /**
+     * Determine whether the user can view any models.
+     */
+    public function viewAny(User $authUser): bool
     {
-        return $authUser->can("Reception.Acceptances.List Acceptance");
+        return $authUser->can('Reception.Acceptances.List Acceptance');
     }
 
-        /**
-         * Determine whether the user can create models.
-         */
-        public function create(User $authUser): bool
+    /**
+     * Determine whether the user can create models.
+     */
+    public function create(User $authUser): bool
     {
-        return $authUser->can("Reception.Acceptances.Create Acceptance");
+        return $authUser->can('Reception.Acceptances.Create Acceptance');
     }
 
-        /**
-         * Determine whether the user can view the model.
-         */
-        public function view(User $user): bool
+    /**
+     * Determine whether the user can view the model.
+     */
+    public function view(User $user): bool
     {
-        return $user->can("Reception.Acceptances.View Acceptance");
+        return $user->can('Reception.Acceptances.View Acceptance');
     }
 
-        /**
-         * Determine whether the user can update the model.
-         */
-        public function update(User $authUser, Acceptance $acceptance): bool
+    /**
+     * Determine whether the user can update the model.
+     */
+    public function update(User $authUser, Acceptance $acceptance): bool
     {
-        $allowed = $authUser->can("Reception.Acceptances.Edit Acceptance") || $acceptance->status == AcceptanceStatus::PENDING;
-        if (!$allowed) return false;
-        if ($acceptance->invoice_id) {
-            return $authUser->can("Reception.Acceptances.Edit Invoiced Acceptance");
+        $allowed = $authUser->can('Reception.Acceptances.Edit Acceptance') || $acceptance->status == AcceptanceStatus::PENDING;
+        if (! $allowed) {
+            return false;
         }
+        if ($acceptance->invoice_id) {
+            return $authUser->can('Reception.Acceptances.Edit Invoiced Acceptance');
+        }
+
         return true;
     }
 
     public function cancel(User $authUser, Acceptance $acceptance): bool
     {
-        $allowed = $authUser->can("Reception.Acceptances.Cancel Acceptance");
-        if (!$allowed) return false;
-        if ($acceptance->invoice_id) {
-            return $authUser->can("Reception.Acceptances.Edit Invoiced Acceptance");
+        $allowed = $authUser->can('Reception.Acceptances.Cancel Acceptance');
+        if (! $allowed) {
+            return false;
         }
+        if ($acceptance->invoice_id) {
+            return $authUser->can('Reception.Acceptances.Edit Invoiced Acceptance');
+        }
+
         return true;
     }
 
     public function delete(User $authUser, Acceptance $acceptance): bool
     {
-        $allowed = $authUser->can("Reception.Acceptances.Delete Acceptance") || $acceptance->status == AcceptanceStatus::PENDING;
-        if (!$allowed) return false;
-        if ($acceptance->invoice_id) {
-            return $authUser->can("Reception.Acceptances.Edit Invoiced Acceptance");
+        $allowed = $authUser->can('Reception.Acceptances.Delete Acceptance') || $acceptance->status == AcceptanceStatus::PENDING;
+        if (! $allowed) {
+            return false;
         }
+        if ($acceptance->invoice_id) {
+            return $authUser->can('Reception.Acceptances.Edit Invoiced Acceptance');
+        }
+
         return true;
     }
 
@@ -71,17 +80,17 @@ class AcceptancePolicy
      */
     public function viewDeleted(User $authUser): bool
     {
-        return $authUser->can("Reception.Acceptances.Restore Acceptance");
+        return $authUser->can('Reception.Acceptances.Restore Acceptance');
     }
 
     public function restore(User $authUser, Acceptance $acceptance): bool
     {
-        return $authUser->can("Reception.Acceptances.Restore Acceptance");
+        return $authUser->can('Reception.Acceptances.Restore Acceptance');
     }
 
     public function editInvoiced(User $authUser): bool
     {
-        return $authUser->can("Reception.Acceptances.Edit Invoiced Acceptance");
+        return $authUser->can('Reception.Acceptances.Edit Invoiced Acceptance');
     }
 
     /**
@@ -99,7 +108,8 @@ class AcceptancePolicy
         if (! $this->viewFinancials($authUser, $acceptance)) {
             return false;
         }
-        return $authUser->can("Reception.Acceptances.Edit Item Prices");
+
+        return $authUser->can('Reception.Acceptances.Edit Item Prices');
     }
 
     /**
@@ -109,12 +119,12 @@ class AcceptancePolicy
      */
     public function viewFinancials(User $authUser, Acceptance $acceptance): bool
     {
-        return $authUser->can("Reception.Financials.View");
+        return $authUser->can('Reception.Financials.View');
     }
 
     public function sampleCollection(User $authUser): bool
     {
-        return $authUser->can("Sample Collection");
+        return $authUser->can('Sample Collection');
     }
 
     /**
@@ -122,7 +132,7 @@ class AcceptancePolicy
      */
     public function financialCheck(User $authUser): bool
     {
-        return $authUser->can("Report.Financial Check");
+        return $authUser->can('Report.Financial Check');
     }
 
     /**
@@ -130,7 +140,7 @@ class AcceptancePolicy
      */
     public function approveFinancial(User $authUser, Acceptance $acceptance): bool
     {
-        return $authUser->can("Report.Approve Financial");
+        return $authUser->can('Report.Approve Financial');
     }
 
     /**
@@ -138,7 +148,7 @@ class AcceptancePolicy
      */
     public function checkStatus(User $authUser, Acceptance $acceptance): bool
     {
-        return $authUser->can("Reception.Acceptances.Check Status");
+        return $authUser->can('Reception.Acceptances.Check Status');
     }
 
     /**
@@ -147,11 +157,25 @@ class AcceptancePolicy
      */
     public function syncWithProvider(User $authUser, Acceptance $acceptance): bool
     {
-        if (! $authUser->can("Reception.Acceptances.Sync With Provider")) {
+        if (! $authUser->can('Reception.Acceptances.Sync With Provider')) {
             return false;
         }
 
         return $acceptance->referrer_id !== null
+            && $acceptance->acceptanceItems()->where('reportless', false)->exists();
+    }
+
+    /**
+     * Send the patient the "your report is ready" message again. Only a reported acceptance with
+     * at least one reportable item has a report to tell the patient about.
+     */
+    public function resendReportMessage(User $authUser, Acceptance $acceptance): bool
+    {
+        if (! $authUser->can('Reception.Acceptances.Resend Report Message')) {
+            return false;
+        }
+
+        return $acceptance->status === AcceptanceStatus::REPORTED
             && $acceptance->acceptanceItems()->where('reportless', false)->exists();
     }
 }
