@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers\Reception;
 
+use App\Domains\Billing\Models\DiscountCard;
+use App\Domains\Billing\Models\Payment;
+use App\Domains\Reception\DTOs\AcceptanceDTO;
 use App\Domains\Reception\Enums\AcceptanceStatus;
 use App\Domains\Reception\Exceptions\AcceptanceNotDeletableException;
+use App\Domains\Reception\Models\Acceptance;
+use App\Domains\Reception\Models\Patient;
 use App\Domains\Reception\Notifications\WelcomeNotification;
 use App\Domains\Reception\Requests\StoreAcceptanceRequest;
 use App\Domains\Reception\Requests\UpdateAcceptanceRequest;
-use App\Domains\Reception\DTOs\AcceptanceDTO;
-use App\Domains\Billing\Models\DiscountCard;
-use App\Domains\Billing\Models\Payment;
-use App\Domains\Reception\Models\Acceptance;
-use App\Domains\Reception\Models\Patient;
 use App\Domains\Reception\Services\AcceptanceService;
 use App\Domains\Setting\Repositories\SettingRepository;
 use App\Http\Controllers\Controller;
@@ -41,32 +41,34 @@ class AcceptanceController extends Controller
     ];
 
     public function __construct(private readonly AcceptanceService $acceptanceService,
-                                private readonly SettingRepository $settingRepository)
+        private readonly SettingRepository $settingRepository)
     {
-        $this->middleware("indexProvider")->only("index");
+        $this->middleware('indexProvider')->only('index');
     }
 
     /**
      * Display a listing of the resource.
+     *
      * @throws AuthorizationException
      */
     public function index(Request $request): Response
     {
-        $this->authorize("viewAny", Acceptance::class);
+        $this->authorize('viewAny', Acceptance::class);
         $requestInputs = $request->all();
 
         $acceptances = $this->acceptanceService->listAcceptances($requestInputs);
-        $acceptance = new Acceptance();
+        $acceptance = new Acceptance;
+
         return Inertia::render('Acceptance/Index',
             [
-                "acceptances" => $acceptances,
-                "requestInputs" => $requestInputs,
-                "canView" => Gate::allows("view", Acceptance::class),
-                "canUpdate" => Gate::allows("update", $acceptance),
-                "canDelete" => Gate::allows("delete", $acceptance),
-                "canCancel" => Gate::allows("cancel", $acceptance),
-                "canEditInvoiced" => Gate::allows("editInvoiced", Acceptance::class),
-                "canRestore" => Gate::allows("viewDeleted", Acceptance::class),
+                'acceptances' => $acceptances,
+                'requestInputs' => $requestInputs,
+                'canView' => Gate::allows('view', Acceptance::class),
+                'canUpdate' => Gate::allows('update', $acceptance),
+                'canDelete' => Gate::allows('delete', $acceptance),
+                'canCancel' => Gate::allows('cancel', $acceptance),
+                'canEditInvoiced' => Gate::allows('editInvoiced', Acceptance::class),
+                'canRestore' => Gate::allows('viewDeleted', Acceptance::class),
             ]);
     }
 
@@ -75,16 +77,16 @@ class AcceptanceController extends Controller
      */
     public function create(Patient $patient, Request $request): RedirectResponse|Response
     {
-        $this->authorize("create", Acceptance::class);
+        $this->authorize('create', Acceptance::class);
         $acceptance = $this->acceptanceService->getPendingAcceptance($patient);
         if ($acceptance) {
-            return redirect()->route("acceptances.edit", $acceptance->id);
+            return redirect()->route('acceptances.edit', $acceptance->id);
         }
-        if ($request->session()->has("consultation")) {
+        if ($request->session()->has('consultation')) {
             $acceptance = $this->acceptanceService->storeAcceptance(new AcceptanceDTO(
                 $patient->id,
                 2,
-                $request->session()->get("consultation")->id,
+                $request->session()->get('consultation')->id,
                 null,
                 null,
                 null,
@@ -96,13 +98,13 @@ class AcceptanceController extends Controller
                 [],
                 AcceptanceStatus::PENDING,
             ));
-            return redirect()->route("acceptances.edit", $acceptance);
+
+            return redirect()->route('acceptances.edit', $acceptance);
         }
         $maxDiscount = $this->settingRepository->getSettingsByClassAndKey('Payment', 'maxDiscount');
 
-        return Inertia::render('Acceptance/Add', ["patient" => $patient, "maxDiscount" => $maxDiscount]);
+        return Inertia::render('Acceptance/Add', ['patient' => $patient, 'maxDiscount' => $maxDiscount]);
     }
-
 
     /**
      * Store a newly created resource in storage.
@@ -114,32 +116,32 @@ class AcceptanceController extends Controller
             $patient->id,
             3,
             null,
-            $acceptanceRequest->get("doctor")["id"] ?? null,
+            $acceptanceRequest->get('doctor')['id'] ?? null,
             null,
-            $validatedData["referred"] ? $validatedData["referrer"]["id"] : null,
+            $validatedData['referred'] ? $validatedData['referrer']['id'] : null,
             auth()->id(),
-            $validatedData["referenceCode"] ?? null,
-            $validatedData["samplerGender"] ?? null,
-            $validatedData["howReport"] ?? [],
-            $validatedData["doctor"] ?? null,
-            $validatedData["acceptanceItems"] ?? [],
+            $validatedData['referenceCode'] ?? null,
+            $validatedData['samplerGender'] ?? null,
+            $validatedData['howReport'] ?? [],
+            $validatedData['doctor'] ?? null,
+            $validatedData['acceptanceItems'] ?? [],
             AcceptanceStatus::PENDING,
-            $validatedData["out_patient"] ?? false,
+            $validatedData['out_patient'] ?? false,
         );
         $acceptance = $this->acceptanceService->storeAcceptance($acceptanceDto);
 
-        return redirect()->route("acceptances.edit", $acceptance->id)
-            ->with(["success" => true, "status" => "Created Successfully"]);
+        return redirect()->route('acceptances.edit', $acceptance->id)
+            ->with(['success' => true, 'status' => 'Created Successfully']);
     }
 
     public function show(Acceptance $acceptance): Response
     {
         if ($acceptance->status == AcceptanceStatus::PENDING) {
-            abort(403, "This Acceptance Didnt Completely Registered Yet");
+            abort(403, 'This Acceptance Didnt Completely Registered Yet');
         }
         $acceptance = $this->acceptanceService->showAcceptance($acceptance);
 
-        $canViewFinancials = Gate::allows("viewFinancials", $acceptance);
+        $canViewFinancials = Gate::allows('viewFinancials', $acceptance);
         $groupedItems = $this->acceptanceService->organizeAcceptanceItems($acceptance->acceptanceItems->toArray());
         $acceptanceItems = $acceptance->acceptanceItems->toArray();
         $invoice = $acceptance->invoice;
@@ -153,44 +155,45 @@ class AcceptanceController extends Controller
         }
 
         $data = [
-            "acceptance" => array_merge(Arr::except($acceptance->toArray(), [
-                "acceptance_items",
-                "invoice",
-                "payments",
-                "prescription",
-                "patient",
+            'acceptance' => array_merge(Arr::except($acceptance->toArray(), [
+                'acceptance_items',
+                'invoice',
+                'payments',
+                'prescription',
+                'patient',
 
             ]),
                 ([
-                    "acceptance_items" => $groupedItems,
-                    "prescription" => $acceptance->prescription ? [
-                        "id" => $acceptance->prescription->hash,
-                        'originalName' => $acceptance->prescription->originalName
+                    'acceptance_items' => $groupedItems,
+                    'prescription' => $acceptance->prescription ? [
+                        'id' => $acceptance->prescription->hash,
+                        'originalName' => $acceptance->prescription->originalName,
                     ] : null,
                 ])),
-            "patient" => $acceptance->patient,
-            "acceptanceItems" => $acceptanceItems,
-            "invoice" => $invoice,
+            'patient' => $acceptance->patient,
+            'acceptanceItems' => $acceptanceItems,
+            'invoice' => $invoice,
             // This was a value with no key, so the prop never reached the page and
             // the receipt button fell back to a 0% threshold.
-            "minAllowablePayment" => $this->settingRepository->getSettingsByClassAndKey('Payment', 'minPayment'),
-            "canEdit" => Gate::allows("update", $acceptance),
-            "canPrintBarcode" => $acceptance->status === AcceptanceStatus::PROCESSING || $acceptance->status === AcceptanceStatus::REPORTED || $acceptance->status === AcceptanceStatus::WAITING_FOR_ENTERING || $acceptance->status === AcceptanceStatus::POOLING,
-            "canCheckStatus" => Gate::allows("checkStatus", $acceptance),
-            "canSyncWithProvider" => Gate::allows("syncWithProvider", $acceptance),
-            "canUpdatePriority" => Gate::allows("Reception.Acceptances.Update Priority"),
+            'minAllowablePayment' => $this->settingRepository->getSettingsByClassAndKey('Payment', 'minPayment'),
+            'canEdit' => Gate::allows('update', $acceptance),
+            'canPrintBarcode' => $acceptance->status === AcceptanceStatus::PROCESSING || $acceptance->status === AcceptanceStatus::REPORTED || $acceptance->status === AcceptanceStatus::WAITING_FOR_ENTERING || $acceptance->status === AcceptanceStatus::POOLING,
+            'canCheckStatus' => Gate::allows('checkStatus', $acceptance),
+            'canSyncWithProvider' => Gate::allows('syncWithProvider', $acceptance),
+            'canUpdatePriority' => Gate::allows('Reception.Acceptances.Update Priority'),
             // Editing prices you are not allowed to see makes no sense, so the
             // editor is offered only alongside the amounts themselves. The
             // endpoint's own authorization is unchanged.
-            "canEditItemPrices" => $canViewFinancials && Gate::allows("editItemPrices", $acceptance),
-            "canViewFinancials" => $canViewFinancials,
+            'canEditItemPrices' => $canViewFinancials && Gate::allows('editItemPrices', $acceptance),
+            'canViewFinancials' => $canViewFinancials,
             // Seeing the money and taking a payment are separate concerns: a
             // cashier takes payments, a technician may only look.
-            "canCreatePayment" => $canViewFinancials && Gate::allows("create", Payment::class),
-            "maxDiscount" => $this->settingRepository->getSettingsByClassAndKey('Payment', 'maxDiscount'),
-            "discountCard" => $this->discountCardSummary($acceptance),
-            "canApplyDiscountCard" => Gate::allows("apply", DiscountCard::class),
+            'canCreatePayment' => $canViewFinancials && Gate::allows('create', Payment::class),
+            'maxDiscount' => $this->settingRepository->getSettingsByClassAndKey('Payment', 'maxDiscount'),
+            'discountCard' => $this->discountCardSummary($acceptance),
+            'canApplyDiscountCard' => Gate::allows('apply', DiscountCard::class),
         ];
+
         return Inertia::render('Acceptance/Show', $data);
     }
 
@@ -225,7 +228,6 @@ class AcceptanceController extends Controller
         return $stripped;
     }
 
-
     /**
      * The attached partner card, as much of it as reception needs to see.
      *
@@ -250,27 +252,28 @@ class AcceptanceController extends Controller
 
     /**
      * edit a created resource in storage.
+     *
      * @throws AuthorizationException
      */
     public function edit(Acceptance $acceptance, Request $request): Response
     {
-        $this->authorize("update", $acceptance);
+        $this->authorize('update', $acceptance);
         // Get acceptance data with organized items from service
         $acceptanceData = $this->acceptanceService->prepareAcceptanceForEdit($acceptance);
         $maxDiscount = $this->settingRepository->getSettingsByClassAndKey('Payment', 'maxDiscount');
+
         return Inertia::render('Acceptance/Edit', [
-            "acceptance" => $acceptanceData,
-            "maxDiscount" => $maxDiscount
+            'acceptance' => $acceptanceData,
+            'maxDiscount' => $maxDiscount,
         ]);
     }
-
 
     /**
      * Update the specified resource in storage.
      */
     public function update(Acceptance $acceptance, UpdateAcceptanceRequest $request): RedirectResponse
     {
-        $this->authorize("update", $acceptance);
+        $this->authorize('update', $acceptance);
         $status = $acceptance->status;
         // Get validated data
         $validatedData = $request->validated();
@@ -278,26 +281,24 @@ class AcceptanceController extends Controller
         $currentStep = $validatedData['step'] ?? 5;
 
         // Check if this is a final submission
-        $isFinalStep = (int)$currentStep >= 5;
+        $isFinalStep = (int) $currentStep >= 5;
         try {
             // Update the acceptance
             $updatedAcceptance = $this->acceptanceService->updateAcceptance($acceptance, $validatedData);
             // If this is the final step, update status to "completed"
             if ($isFinalStep) {
                 if ($status == AcceptanceStatus::PENDING) {
-                    if (
-                        isset($updatedAcceptance->howReport["whatsapp"]) &&
-                        $updatedAcceptance->howReport["whatsapp"] &&
-                        ($updatedAcceptance->howReport["whatsappNumber"])
-                    ) {
-                        $updatedAcceptance->loadMissing("patient", "reportDate");
-                        $updatedAcceptance->patient->notify(new WelcomeNotification($acceptance, $acceptance->reportDate->report_date));
+                    // Welcome SMS to the patient's phone (WhatsApp is switched off and texted instead).
+                    $updatedAcceptance->loadMissing('patient', 'reportDate');
+                    if ($updatedAcceptance->notifiesPatientBySms() && $updatedAcceptance->patient?->phone) {
+                        $updatedAcceptance->patient->notify(new WelcomeNotification($updatedAcceptance, $updatedAcceptance->reportDate?->report_date));
                     }
-                    if (isset($updatedAcceptance->howReport["sendToReferrer"]) && ($updatedAcceptance->howReport["sendToReferrer"])) {
-                        $updatedAcceptance->loadMissing("referrer", "reportDate");
+                    if (isset($updatedAcceptance->howReport['sendToReferrer']) && ($updatedAcceptance->howReport['sendToReferrer'])) {
+                        $updatedAcceptance->loadMissing('referrer', 'reportDate');
                         $updatedAcceptance->referrer->notify(new WelcomeNotification($updatedAcceptance, $updatedAcceptance->reportDate->report_date));
                     }
                 }
+
                 // Redirect to the acceptance details page with success message
                 return redirect()
                     ->route('acceptances.show', $updatedAcceptance)
@@ -316,17 +317,18 @@ class AcceptanceController extends Controller
             // Handle any exceptions
             return redirect()->back()
                 ->withInput()
-                ->withErrors('An error occurred: ' . $e->getMessage());
+                ->withErrors('An error occurred: '.$e->getMessage());
         }
     }
 
     /**
      * Remove the specified resource from storage.
+     *
      * @throws AuthorizationException
      */
     public function destroy(Acceptance $acceptance): RedirectResponse
     {
-        $this->authorize("delete", $acceptance);
+        $this->authorize('delete', $acceptance);
         $title = $acceptance->patient?->fullName ?: "Acceptance #{$acceptance->id}";
         try {
             $this->acceptanceService->deleteAcceptance($acceptance);
@@ -334,8 +336,9 @@ class AcceptanceController extends Controller
             // The delete action is hidden for these statuses, but a stale list or a
             // status change mid-session can still get here — answer with an error the
             // page can render instead of a 500.
-            return back()->withErrors(["message" => $e->getMessage()]);
+            return back()->withErrors(['message' => $e->getMessage()]);
         }
-        return back()->with(["success" => true, "status" => "$title Successfully Deleted."]);
+
+        return back()->with(['success' => true, 'status' => "$title Successfully Deleted."]);
     }
 }

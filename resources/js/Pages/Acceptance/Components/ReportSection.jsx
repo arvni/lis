@@ -8,7 +8,7 @@ import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import InputLabel from '@mui/material/InputLabel';
-import { Print, WhatsApp, Sms } from '@mui/icons-material';
+import { Print, Sms } from '@mui/icons-material';
 import { Box, Divider, Paper, Typography, Tooltip, Stack } from '@mui/material';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlined';
 import Checkbox from '@mui/material/Checkbox';
@@ -80,7 +80,6 @@ const ReportOptions = ({
     const deliveryMethods = [
         { key: 'print', icon: <Print />, label: 'Print' },
         { key: 'sms', icon: <Sms />, label: 'SMS' },
-        { key: 'whatsapp', icon: <WhatsApp />, label: 'WhatsApp' },
     ];
 
     return (

@@ -28,7 +28,7 @@ import {
     Share,
     Close,
     Email,
-    WhatsApp,
+    Sms,
     Person,
     Visibility,
     VisibilityOff,
@@ -80,13 +80,14 @@ const PublishForm = ({ open, onCancel, acceptance }) => {
         let recipients = [];
         const howReport = acceptance?.howReport;
 
-        const whatsappNumber = howReport?.whatsappNumber || acceptance?.patient?.phone;
-        if (howReport?.whatsapp && whatsappNumber) {
+        // SMS goes to the patient's phone; WhatsApp is switched off and an older WhatsApp choice is texted.
+        const smsNumber = acceptance?.patient?.phone;
+        if ((howReport?.sms || howReport?.whatsapp) && smsNumber) {
             recipients.push({
-                type: 'whatsapp',
-                label: 'WhatsApp',
-                value: whatsappNumber,
-                icon: <WhatsApp />,
+                type: 'sms',
+                label: 'SMS',
+                value: smsNumber,
+                icon: <Sms />,
             });
         }
 

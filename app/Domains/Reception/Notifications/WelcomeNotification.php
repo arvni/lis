@@ -3,13 +3,13 @@
 namespace App\Domains\Reception\Notifications;
 
 use App\Domains\Reception\Models\Acceptance;
+use App\Domains\Reception\Models\Patient;
 use App\Notifications\Channels\OmantelIsmartSmsChannel;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use App\Notifications\Channels\TwilioWhatsAppTemplateChannel;
 
 class WelcomeNotification extends Notification implements ShouldQueue
 {
@@ -18,8 +18,8 @@ class WelcomeNotification extends Notification implements ShouldQueue
     /**
      * Create a new notification instance.
      */
-
     public Acceptance $acceptance;
+
     public ?string $reportDate;
 
     public function __construct(Acceptance $acceptance, ?string $reportDate)
@@ -35,12 +35,17 @@ class WelcomeNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        $via = ['database', OmantelIsmartSmsChannel::class];
+        $via = ['database'];
 
-        if (isset($this->acceptance->howReport["whatsapp"]) && $this->acceptance->howReport["whatsapp"])
-            $via[] = TwilioWhatsAppTemplateChannel::class;
-        if (isset($this->acceptance->howReport["email"]) && $this->acceptance->howReport["email"])
+        // Only patients are texted (referrers have no "phone"), and only when SMS — or the
+        // switched-off WhatsApp, which is texted instead — was chosen.
+        if ($notifiable instanceof Patient && $this->acceptance->notifiesPatientBySms()) {
+            $via[] = OmantelIsmartSmsChannel::class;
+        }
+        if (! empty($this->acceptance->howReport['email'])) {
             $via[] = 'mail';
+        }
+
         return $via;
     }
 
@@ -51,12 +56,13 @@ class WelcomeNotification extends Notification implements ShouldQueue
     {
         $message = (new MailMessage)
             ->subject('Your Request is Being Processed')
-            ->greeting('Hello ' . $notifiable->fullName . '!')
+            ->greeting('Hello '.$notifiable->fullName.'!')
             ->line('Great news! We have started processing your request.')
             ->line('Our team is working on it, and you will be notified once it\'s completed.')
             ->line('If you have any questions in the meantime, please don\'t hesitate to contact us.')
             ->action('Check Status', url('/dashboard'))
             ->line('Thank you for your patience!');
+
         return $message;
     }
 
@@ -66,42 +72,21 @@ class WelcomeNotification extends Notification implements ShouldQueue
      */
     public function routeAddressForMail(): ?string
     {
-        return $this->acceptance->howReport["emailAddress"] ?? null;
+        return $this->acceptance->howReport['emailAddress'] ?? null;
     }
 
     /**
      * Get the SMS representation of the notification.
      *
-     * @param mixed $notifiable
-     * @return array
+     * @param  mixed  $notifiable
      */
     public function toSms($notifiable): array
     {
         $reportLine = $this->reportDate
-            ? ' Your report will be ready by ' . Carbon::parse($this->reportDate)->format('d/m/Y') . '.'
+            ? ' Your report will be ready by '.Carbon::parse($this->reportDate)->format('d/m/Y').'.'
             : '';
 
         return [$notifiable->phone, "Welcome, {$notifiable->fullName}!{$reportLine} Thank you for trusting Bion Genetic Laboratory!"];
-    }
-
-    /**
-     * Get the WhatsApp template representation of the notification.
-     *
-     * @param mixed $notifiable
-     * @return array
-     */
-    public function toWhatsAppTemplate($notifiable): array
-    {
-        // The template name should be the Content SID from your Twilio Console
-        return [
-            'name' => config('services.twilio.templates.welcome_message'),
-            // Reception doesn't ask for a separate WhatsApp number: use the patient's phone.
-            'to' => ($this->acceptance->howReport["whatsappNumber"] ?? null) ?: $notifiable->phone,
-            'parameters' => [
-                "1" => $notifiable->fullName,                      // {{1}} - Customer name
-//                "2" => $this->getEstimatedCompletionDateAttribute()->format("d/m/Y")// {{2}} -
-            ]
-        ];
     }
 
     /**
@@ -117,5 +102,4 @@ class WelcomeNotification extends Notification implements ShouldQueue
             'model_id' => $this->acceptance->id,
         ];
     }
-
 }

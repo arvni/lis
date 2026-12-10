@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import { GridActionsCellItem } from '@mui/x-data-grid';
-import { RemoveRedEye, Publish, Person, Science, WhatsApp, Email, Sms } from '@mui/icons-material';
+import { RemoveRedEye, Publish, Person, Science, Email, Sms } from '@mui/icons-material';
 import TableLayout from '@/Layouts/TableLayout';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Filter from './Components/Filter';
@@ -26,7 +26,7 @@ const BREADCRUMBS = [
 /**
  * Whether publishing this acceptance will actually deliver it to someone.
  *
- * Patient delivery is SMS/WhatsApp — those are the only channels
+ * Patient delivery is SMS (an older WhatsApp choice is texted too) — the only channel
  * PatientReportPublished::via() returns. `email` is kept here because
  * acceptances configured that way have always counted as deliverable on this
  * screen, even though report publishing has no mail channel.
@@ -170,20 +170,13 @@ const PublishingQueue = () => {
                     const howReport = row.howReport;
 
                     const methods = [];
-                    if (howReport?.sms) {
+                    // WhatsApp is switched off: an older WhatsApp choice is texted too.
+                    if (howReport?.sms || howReport?.whatsapp) {
                         methods.push({
                             type: 'sms',
                             icon: <Sms />,
                             color: '#0288d1',
                             value: row.patient?.phone || 'SMS',
-                        });
-                    }
-                    if (howReport?.whatsapp) {
-                        methods.push({
-                            type: 'whatsapp',
-                            icon: <WhatsApp />,
-                            color: '#25D366',
-                            value: howReport.whatsappNumber || row.patient?.phone || 'WhatsApp',
                         });
                     }
                     if (howReport?.email) {

@@ -21,6 +21,7 @@ class PatientReportPublishedTest extends TestCase
         $acceptance->howReport = $howReport;
         $acceptance->acceptanceItems = collect([]);
         $acceptance->id = 1;
+
         return $acceptance;
     }
 
@@ -40,25 +41,24 @@ class PatientReportPublishedTest extends TestCase
         $acceptance = $this->makeAcceptance(['sms' => true, 'whatsapp' => false]);
         $notification = new PatientReportPublished($acceptance);
 
-        $via = $notification->via(new \stdClass());
+        $via = $notification->via(new \stdClass);
 
         $this->assertContains(OmantelIsmartSmsChannel::class, $via);
         $this->assertNotContains(TwilioWhatsAppTemplateChannel::class, $via);
     }
 
     // -------------------------------------------------------------------------
-    // N-13: via() includes TwilioWhatsAppTemplateChannel when howReport.whatsapp = true
+    // N-13: WhatsApp is switched off — a WhatsApp choice is texted over SMS instead
     // -------------------------------------------------------------------------
 
-    public function test_patient_report_published_via_returns_whatsapp_channel_when_flag_set(): void
+    public function test_patient_report_published_texts_a_whatsapp_choice(): void
     {
         $acceptance = $this->makeAcceptance(['email' => false, 'whatsapp' => true]);
         $notification = new PatientReportPublished($acceptance);
 
-        $via = $notification->via(new \stdClass());
+        $via = $notification->via(new \stdClass);
 
-        $this->assertContains(TwilioWhatsAppTemplateChannel::class, $via);
-        $this->assertNotContains('mail', $via);
+        $this->assertSame([OmantelIsmartSmsChannel::class], $via);
     }
 
     // -------------------------------------------------------------------------
@@ -70,7 +70,7 @@ class PatientReportPublishedTest extends TestCase
         $acceptance = $this->makeAcceptance([]);
         $notification = new PatientReportPublished($acceptance);
 
-        $via = $notification->via(new \stdClass());
+        $via = $notification->via(new \stdClass);
 
         $this->assertEmpty($via);
     }
@@ -86,7 +86,7 @@ class PatientReportPublishedTest extends TestCase
         $acceptance = $this->makeAcceptance(['sms' => true]);
         $notification = new PatientReportPublished($acceptance);
 
-        $notifiable = new \stdClass();
+        $notifiable = new \stdClass;
         $notifiable->fullName = 'Test Patient';
         $notifiable->phone = '+96891234567';
 
@@ -95,39 +95,5 @@ class PatientReportPublishedTest extends TestCase
         $this->assertEquals('+96891234567', $to);
         $this->assertStringContainsString('Test Patient', $message);
         $this->assertStringContainsString('https://portal.example.com', $message);
-    }
-
-    // -------------------------------------------------------------------------
-    // N-16: toWhatsAppTemplate() returns correct structure
-    // -------------------------------------------------------------------------
-
-    public function test_patient_report_published_to_whatsapp_template_returns_correct_params(): void
-    {
-        config(['services.twilio.templates.acceptance_report_published' => 'HXabc123']);
-
-        $acceptance = $this->makeAcceptance([
-            'whatsapp'       => true,
-            'whatsappNumber' => '+96891234567',
-        ]);
-        $notification = new PatientReportPublished($acceptance);
-
-        $notifiable = new \stdClass();
-        $notifiable->fullName = 'Ali Hassan';
-        $notifiable->phone = '+96891234567';
-
-        $result = $notification->toWhatsAppTemplate($notifiable);
-
-        $this->assertArrayHasKey('name', $result);
-        $this->assertArrayHasKey('to', $result);
-        $this->assertArrayHasKey('parameters', $result);
-
-        // Template name comes from config
-        $this->assertEquals('HXabc123', $result['name']);
-
-        // 'to' is the whatsapp number from howReport
-        $this->assertEquals('+96891234567', $result['to']);
-
-        // Patient name in parameter 1
-        $this->assertEquals('Ali Hassan', $result['parameters']['1']);
     }
 }
