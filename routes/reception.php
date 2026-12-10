@@ -57,6 +57,7 @@ use App\Http\Controllers\Reception\UpdateAcceptanceItemController;
 use App\Http\Controllers\Reception\UpdateAcceptanceItemPricesController;
 use App\Http\Controllers\Reception\UpdateAcceptancePriorityController;
 use App\Http\Controllers\Reception\UpdatePatientMetaController;
+use App\Http\Controllers\Reception\ResendReportMessageController;
 use App\Http\Controllers\Reception\SyncAcceptanceWithProviderController;
 use App\Http\Controllers\Reception\WaitingForPublishController;
 use App\Http\Controllers\ShowSectionController;
@@ -92,6 +93,7 @@ Route::group(["prefix" => "reception"], function () {
     Route::post("acceptances/{acceptance}/pooling", AddPoolingController::class)->name("acceptances.addPooling");
     Route::put("acceptances/{acceptance}/check-status", CheckAcceptanceStatusController::class)->name("acceptances.checkStatus");
     Route::post("acceptances/{acceptance}/sync-provider", SyncAcceptanceWithProviderController::class)->name("acceptances.syncWithProvider");
+    Route::post("acceptances/{acceptance}/resend-report-message", ResendReportMessageController::class)->name("acceptances.resendReportMessage");
     Route::post("acceptances/{acceptance}/prescription", AcceptancePrescriptionController::class)
         ->name("acceptances.prescription");
     Route::get("patients/{patient}/acceptances/create", [AcceptanceController::class, "create"])->name("acceptances.create");

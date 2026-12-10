@@ -1,6 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Box, Divider } from '@mui/material';
-import { CloudSync, Sync } from '@mui/icons-material';
+import { CloudSync, Sms, Sync } from '@mui/icons-material';
 import React, { useMemo, useState } from 'react';
 import PatientInfo from '@/Pages/Patient/Components/PatientInfo';
 import Prescription from './Components/Prescription';
@@ -17,6 +17,7 @@ import QuickActions from './Show/QuickActions';
 import ReportSamplingSection from './Show/ReportSamplingSection';
 import DoctorInfoSection from './Show/DoctorInfoSection';
 import TestItemsSection from './Show/TestItemsSection';
+import SamplesSection from './Show/SamplesSection';
 
 const Show = ({
     acceptance,
@@ -29,6 +30,7 @@ const Show = ({
     canPrintBarcode,
     canCheckStatus,
     canSyncWithProvider = false,
+    canResendReportMessage = false,
     canUpdatePriority,
     canEditItemPrices,
     canViewFinancials = false,
@@ -36,6 +38,7 @@ const Show = ({
     maxDiscount = 0,
     discountCard = null,
     canApplyDiscountCard = false,
+    related = {},
     errors = {},
 }) => {
     // State
@@ -44,6 +47,7 @@ const Show = ({
         report: true,
         doctor: true,
         items: true,
+        samples: true,
         prescription: false,
         payment: true,
     });
@@ -55,6 +59,22 @@ const Show = ({
     const [editingPrices, setEditingPrices] = useState(false);
     const [editItem, setEditItem] = useState({ open: false, mode: null, test: null, panel: null });
     const [syncing, setSyncing] = useState(false);
+    const [resending, setResending] = useState(false);
+
+    const handleResendReportMessage = () => {
+        router.post(
+            route('acceptances.resendReportMessage', acceptance.id),
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['success', 'status', 'errors'],
+                onStart: () => setResending(true),
+                onFinish: () => setResending(false),
+                onError: reportErrors,
+            },
+        );
+    };
 
     const handleSyncWithProvider = () => {
         router.post(
@@ -239,6 +259,17 @@ const Show = ({
                             {syncing ? 'Syncing…' : 'Sync with Provider'}
                         </Button>
                     ),
+                    canResendReportMessage && (
+                        <Button
+                            key="resend-report-message"
+                            variant="outlined"
+                            startIcon={<Sms />}
+                            disabled={resending}
+                            onClick={handleResendReportMessage}
+                        >
+                            {resending ? 'Sending…' : 'Resend Report SMS'}
+                        </Button>
+                    ),
                 ]}
             />
 
@@ -257,6 +288,8 @@ const Show = ({
                 canEdit={canEdit}
                 canPrintBarcode={canPrintBarcode}
                 canViewFinancials={canViewFinancials}
+                invoiceId={related.invoiceId}
+                referrerOrders={related.referrerOrders}
             />
 
             <Divider sx={{ my: 4 }} />
@@ -275,6 +308,15 @@ const Show = ({
                 expanded={expanded.report}
                 onChange={handleAccordionChange('report')}
                 activeReportMethods={activeReportMethods}
+                referrerId={related.referrerId}
+            />
+
+            <SamplesSection
+                acceptanceId={acceptance.id}
+                samples={related.samples}
+                canListSamples={related.canListSamples}
+                expanded={expanded.samples}
+                onChange={handleAccordionChange('samples')}
             />
 
             {/* Doctor Information */}

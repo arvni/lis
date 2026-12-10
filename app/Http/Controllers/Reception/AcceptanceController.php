@@ -9,6 +9,7 @@ use App\Domains\Reception\Enums\AcceptanceStatus;
 use App\Domains\Reception\Exceptions\AcceptanceNotDeletableException;
 use App\Domains\Reception\Models\Acceptance;
 use App\Domains\Reception\Models\Patient;
+use App\Domains\Reception\Models\Sample;
 use App\Domains\Reception\Notifications\WelcomeNotification;
 use App\Domains\Reception\Requests\StoreAcceptanceRequest;
 use App\Domains\Reception\Requests\UpdateAcceptanceRequest;
@@ -161,6 +162,9 @@ class AcceptanceController extends Controller
                 'payments',
                 'prescription',
                 'patient',
+                // Sent once, shaped, as `related` below.
+                'samples',
+                'referrer_orders',
 
             ]),
                 ([
@@ -180,6 +184,7 @@ class AcceptanceController extends Controller
             'canPrintBarcode' => $acceptance->status === AcceptanceStatus::PROCESSING || $acceptance->status === AcceptanceStatus::REPORTED || $acceptance->status === AcceptanceStatus::WAITING_FOR_ENTERING || $acceptance->status === AcceptanceStatus::POOLING,
             'canCheckStatus' => Gate::allows('checkStatus', $acceptance),
             'canSyncWithProvider' => Gate::allows('syncWithProvider', $acceptance),
+            'canResendReportMessage' => Gate::allows('resendReportMessage', $acceptance),
             'canUpdatePriority' => Gate::allows('Reception.Acceptances.Update Priority'),
             // Editing prices you are not allowed to see makes no sense, so the
             // editor is offered only alongside the amounts themselves. The
@@ -192,6 +197,7 @@ class AcceptanceController extends Controller
             'maxDiscount' => $this->settingRepository->getSettingsByClassAndKey('Payment', 'maxDiscount'),
             'discountCard' => $this->discountCardSummary($acceptance),
             'canApplyDiscountCard' => Gate::allows('apply', DiscountCard::class),
+            'related' => $this->relatedRecords($acceptance, $invoice),
         ];
 
         return Inertia::render('Acceptance/Show', $data);
@@ -226,6 +232,41 @@ class AcceptanceController extends Controller
         }
 
         return $stripped;
+    }
+
+    /**
+     * Links from the acceptance page to its invoice, referrer, referrer orders and samples. Each
+     * link is offered only to users the target page's own permission lets in, so it never 403s.
+     *
+     * @param  mixed  $invoice  the invoice the page may show (null without financial access)
+     * @return array<string, mixed>
+     */
+    private function relatedRecords(Acceptance $acceptance, mixed $invoice): array
+    {
+        $samples = $acceptance->samples->unique('id')->values();
+
+        return [
+            'invoiceId' => $invoice && Gate::allows('view', $invoice) ? $invoice->id : null,
+            'referrerId' => $acceptance->referrer && Gate::allows('view', $acceptance->referrer)
+                ? $acceptance->referrer->id
+                : null,
+            'referrerOrders' => $acceptance->referrerOrders
+                ->filter(fn ($order) => Gate::allows('view', $order))
+                ->map(fn ($order) => [
+                    'id' => $order->id,
+                    'order_id' => $order->order_id,
+                    'status' => $order->status,
+                ])->values(),
+            'samples' => $samples->map(fn (Sample $sample) => [
+                'id' => $sample->id,
+                'barcode' => $sample->barcode,
+                'status' => $sample->status,
+                'sample_type' => $sample->sampleType?->name,
+                'collection_date' => $sample->collection_date,
+                'received_at' => $sample->received_at,
+            ]),
+            'canListSamples' => Gate::allows('viewAny', Sample::class),
+        ];
     }
 
     /**

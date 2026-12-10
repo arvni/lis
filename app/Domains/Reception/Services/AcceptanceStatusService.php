@@ -329,6 +329,31 @@ class AcceptanceStatusService
     }
 
     /**
+     * Send the patient the "your report is ready" message again (acceptance page button).
+     *
+     * @return array{sent: bool, reason?: string}
+     */
+    public function resendPublishedNotification(Acceptance $acceptance): array
+    {
+        $acceptance->loadMissing('patient');
+        $patient = $acceptance->patient;
+
+        if (! $patient) {
+            return ['sent' => false, 'reason' => 'no_patient'];
+        }
+        if (! $acceptance->notifiesPatientBySms()) {
+            return ['sent' => false, 'reason' => 'no_sms'];
+        }
+        if (! $patient->phone) {
+            return ['sent' => false, 'reason' => 'no_phone'];
+        }
+
+        Notification::send($patient, new PatientReportPublished($acceptance));
+
+        return ['sent' => true];
+    }
+
+    /**
      * Send notifications about published report.
      *
      * Referrers are not notified here: a referrer acceptance is delivered by

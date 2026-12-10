@@ -1,10 +1,17 @@
 import { Box, Tooltip } from '@mui/material';
 import Button from '@mui/material/Button';
 import { Link } from '@inertiajs/react';
-import { Print, PlaylistAddCheck, Science } from '@mui/icons-material';
+import { AssignmentInd, Print, PlaylistAddCheck, ReceiptLong, Science } from '@mui/icons-material';
 import { BarcodeIcon } from 'lucide-react';
 
-const QuickActions = ({ acceptance, canEdit, canPrintBarcode, canViewFinancials = false }) => (
+const QuickActions = ({
+    acceptance,
+    canEdit,
+    canPrintBarcode,
+    canViewFinancials = false,
+    invoiceId = null,
+    referrerOrders = [],
+}) => (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
         {/* The receipt prints prices and payments, so the button follows the
             same permission the route enforces rather than 403-ing on click. */}
@@ -56,6 +63,36 @@ const QuickActions = ({ acceptance, canEdit, canPrintBarcode, canViewFinancials 
                 Print Samples
             </Button>
         </Tooltip>
+        {/* Offered only when the server says the user may open the target page. */}
+        {invoiceId && (
+            <Tooltip title="Open Invoice">
+                <Button
+                    variant="outlined"
+                    startIcon={<ReceiptLong />}
+                    href={route('invoices.show', invoiceId)}
+                    component={Link}
+                >
+                    Invoice
+                </Button>
+            </Tooltip>
+        )}
+        {referrerOrders.map((order) => (
+            <Tooltip
+                key={order.id}
+                title={`Open Referrer Order${order.status ? ` (${order.status})` : ''}`}
+            >
+                <Button
+                    variant="outlined"
+                    startIcon={<AssignmentInd />}
+                    href={route('referrer-orders.show', order.id)}
+                    component={Link}
+                >
+                    {referrerOrders.length > 1
+                        ? `Referrer Order ${order.order_id}`
+                        : 'Referrer Order'}
+                </Button>
+            </Tooltip>
+        ))}
     </Box>
 );
 

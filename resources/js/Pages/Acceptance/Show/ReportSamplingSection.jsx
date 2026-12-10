@@ -1,4 +1,5 @@
-import { Accordion, AccordionDetails, Box } from '@mui/material';
+import { Accordion, AccordionDetails, Box, Link as MuiLink } from '@mui/material';
+import { Link } from '@inertiajs/react';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Typography from '@mui/material/Typography';
 import Grid from '@mui/material/Grid';
@@ -22,7 +23,13 @@ const ReportMethodItem = ({ icon: Icon, color = 'info', text }) => (
     </Box>
 );
 
-const ReportSamplingSection = ({ acceptance, expanded, onChange, activeReportMethods }) => (
+const ReportSamplingSection = ({
+    acceptance,
+    expanded,
+    onChange,
+    activeReportMethods,
+    referrerId = null,
+}) => (
     <Accordion
         expanded={expanded}
         onChange={onChange}
@@ -107,8 +114,18 @@ const ReportSamplingSection = ({ acceptance, expanded, onChange, activeReportMet
                                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
                                         <LocalHospital color="primary" fontSize="small" />
                                         <Typography variant="body2" sx={{ ml: 0.5 }}>
-                                            {acceptance.referrer?.fullName ||
-                                                acceptance.referrer?.name}
+                                            {referrerId ? (
+                                                <MuiLink
+                                                    component={Link}
+                                                    href={route('referrers.show', referrerId)}
+                                                >
+                                                    {acceptance.referrer?.fullName ||
+                                                        acceptance.referrer?.name}
+                                                </MuiLink>
+                                            ) : (
+                                                acceptance.referrer?.fullName ||
+                                                acceptance.referrer?.name
+                                            )}
                                         </Typography>
                                     </Box>
                                 }
