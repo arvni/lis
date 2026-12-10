@@ -630,9 +630,6 @@ app/Http/Controllers/Notification/MarkNotificationsAsReadController.php
 app/Http/Controllers/Notification/MarkNotificationsAsUnreadController.php
 app/Http/Controllers/Notification/ShowNotificationPageController.php
 app/Http/Controllers/Notification/WhatsappMessageController.php
-app/Http/Controllers/QC/ApproveSampleQCController.php
-app/Http/Controllers/QC/QCSamplesController.php
-app/Http/Controllers/QC/RejectSampleQCController.php
 app/Http/Controllers/Reception/AcceptanceController.php
 app/Http/Controllers/Reception/AcceptanceItemStateController.php
 app/Http/Controllers/Reception/AcceptancePrescriptionController.php

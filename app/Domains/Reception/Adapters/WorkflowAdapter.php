@@ -2,9 +2,8 @@
 
 namespace App\Domains\Reception\Adapters;
 
-use App\Domains\Laboratory\Models\SectionWorkflow;
 use App\Domains\Laboratory\Repositories\SectionWorkflowRepository;
-use App\Domains\Reception\Models\AcceptanceItem;
+use App\Domains\Laboratory\Services\SectionGroupService;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -14,10 +13,9 @@ use Illuminate\Database\Eloquent\Collection;
 readonly class WorkflowAdapter
 {
     public function __construct(
-        private SectionWorkflowRepository $sectionWorkflowRepository
-    )
-    {
-    }
+        private SectionWorkflowRepository $sectionWorkflowRepository,
+        private SectionGroupService $sectionGroupService,
+    ) {}
 
     /**
      * Get the workflow section by ID for a specific acceptance item.
@@ -46,5 +44,23 @@ readonly class WorkflowAdapter
         );
     }
 
+    /**
+     * @return array<int, array{id: int, name: string}> first section of each workflow, keyed by workflow id
+     */
+    public function firstSectionsByWorkflow(): array
+    {
+        return $this->sectionWorkflowRepository->firstSectionsByWorkflow();
+    }
 
+    /**
+     * Ids of the sections the signed-in user may open (the same list as their sections menu).
+     *
+     * @return list<int>
+     */
+    public function permittedSectionIds(): array
+    {
+        [, $sectionIds] = $this->sectionGroupService->getPermittedIds();
+
+        return array_values(array_map('intval', $sectionIds));
+    }
 }

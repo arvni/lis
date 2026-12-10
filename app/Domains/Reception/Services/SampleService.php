@@ -2,7 +2,6 @@
 
 namespace App\Domains\Reception\Services;
 
-
 use App\Domains\Reception\DTOs\SampleDTO;
 use App\Domains\Reception\Models\Acceptance;
 use App\Domains\Reception\Models\AcceptanceItem;
@@ -19,17 +18,11 @@ class SampleService
     public function __construct(
         private SampleRepository $sampleRepository,
         private AcceptanceItemRepository $acceptanceItemRepository,
-    ) {
-    }
+    ) {}
 
     public function listSamples(array $queryData): LengthAwarePaginator
     {
         return $this->sampleRepository->listSamples($queryData);
-    }
-
-    public function listPendingQcSamples(int $perPage = 50): LengthAwarePaginator
-    {
-        return $this->sampleRepository->listPendingQc($perPage);
     }
 
     /**
@@ -57,11 +50,11 @@ class SampleService
 
     public function storeSample(SampleDTO $sampleDTO, int $index = 0, bool $pooling = false): Sample
     {
-        $itemIds = Arr::pluck($sampleDTO->acceptanceItems, "id");
+        $itemIds = Arr::pluck($sampleDTO->acceptanceItems, 'id');
         $sample = $this->sampleRepository->findActiveSample($itemIds, $sampleDTO->patientId, $sampleDTO->sampleTypeId);
 
         // Force a new sample when any linked item still needs more samples than it has
-        if ($sample && !$pooling) {
+        if ($sample && ! $pooling) {
             $needsMore = AcceptanceItem::whereIn('id', $itemIds)
                 ->whereRaw('(SELECT COUNT(*) FROM acceptance_item_samples ais
                     JOIN samples s ON s.id = ais.sample_id
@@ -73,20 +66,21 @@ class SampleService
             }
         }
 
-        if ($pooling || !$sample) {
-            $deactivatedSample = $this->sampleRepository->findDeactivatedSample(Arr::pluck($sampleDTO->acceptanceItems, "id"), $sampleDTO->patientId, $sampleDTO->sampleTypeId);
+        if ($pooling || ! $sample) {
+            $deactivatedSample = $this->sampleRepository->findDeactivatedSample(Arr::pluck($sampleDTO->acceptanceItems, 'id'), $sampleDTO->patientId, $sampleDTO->sampleTypeId);
             if ($deactivatedSample) {
-                $sampleDTO->barcode = $deactivatedSample->barcode . "R";
+                $sampleDTO->barcode = $deactivatedSample->barcode.'R';
             }
 
-            if (!($sampleDTO->barcode && $sampleDTO->materialId)) {
+            if (! ($sampleDTO->barcode && $sampleDTO->materialId)) {
                 $sampleDTO->barcode = $this->generateBarcode($sampleDTO, $index);
             }
-            $newSample = $this->sampleRepository->creatSample(Arr::except($sampleDTO->toArray(), "id"));
+            $newSample = $this->sampleRepository->creatSample(Arr::except($sampleDTO->toArray(), 'id'));
         } else {
             $newSample = $sample;
-            $this->sampleRepository->syncAcceptanceItems($sample, Arr::pluck($sampleDTO->acceptanceItems, "id"));
+            $this->sampleRepository->syncAcceptanceItems($sample, Arr::pluck($sampleDTO->acceptanceItems, 'id'));
         }
+
         return $newSample;
     }
 
@@ -105,28 +99,27 @@ class SampleService
         return $this->sampleRepository->findSampleByBarcode($barcode);
     }
 
-
     public function deleteSample(Sample $sample): void
     {
         $this->sampleRepository->deleteSample($sample);
     }
 
-
     public function generateBarcode(SampleDTO $sampleDto, int $index): string
     {
         $suffix = (Carbon::now()->getTimestamp() + $index);
 
-        $acceptance = Acceptance::whereHas("acceptanceItems", function ($query) use ($sampleDto) {
-            $query->whereIn("acceptance_items.id", Arr::pluck($sampleDto->acceptanceItems, "id"));
+        $acceptance = Acceptance::whereHas('acceptanceItems', function ($query) use ($sampleDto) {
+            $query->whereIn('acceptance_items.id', Arr::pluck($sampleDto->acceptanceItems, 'id'));
         })->first();
-        $sample = Sample::whereHas("acceptanceItems", function ($query) use ($acceptance) {
-            $query->where("acceptance_id", $acceptance->id);
+        $sample = Sample::whereHas('acceptanceItems', function ($query) use ($acceptance) {
+            $query->where('acceptance_id', $acceptance->id);
         })
-            ->where("patient_id", $sampleDto->patientId)
+            ->where('patient_id', $sampleDto->patientId)
             ->first();
-        if ($sample)
+        if ($sample) {
             $suffix = filter_var($sample->barcode, FILTER_SANITIZE_NUMBER_INT);
-        return $sampleDto->barcodeGroup["abbr"] . $suffix;
-    }
+        }
 
+        return $sampleDto->barcodeGroup['abbr'].$suffix;
+    }
 }
