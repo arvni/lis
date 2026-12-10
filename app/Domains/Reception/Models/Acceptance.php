@@ -18,12 +18,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Staudenmeir\EloquentHasManyDeep\HasManyDeep;
 use Staudenmeir\EloquentHasManyDeep\HasRelationships;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -38,16 +39,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $referenceCode
  * @property int|null $samplerGender
  * @property array<array-key, mixed>|null $howReport
- * @property \App\Domains\Reception\Enums\AcceptanceStatus $status
- * @property \App\Domains\Reception\Enums\AcceptancePriority $priority
+ * @property AcceptanceStatus $status
+ * @property AcceptancePriority $priority
  * @property string|null $how_found_us
  * @property int $financial_approved
  * @property bool $out_patient
  * @property bool $waiting_for_pooling
  * @property int $step
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
- * @property \Illuminate\Support\Carbon|null $deleted_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  * @property array<string, list<int>>|null $restore_point ids soft-deleted along with this acceptance
  * @property int|null $financial_approved_by
  * @property string|null $financial_approved_at
@@ -61,56 +62,67 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class Acceptance extends Model
 {
-    use Searchable, HasRelationships, SoftDeletes;
+    use HasRelationships, Searchable, SoftDeletes;
 
     protected $fillable = [
-        "patient_id",
-        "consultation_id",
-        "out_patient",
-        "waiting_for_pooling",
-        "invoice_id",
-        "referrer_id",
-        "discount_card_id",
-        "sampler_id",
-        "acceptor_id",
-        "doctor_id",
-        "referenceCode",
-        "samplerGender",
-        "howReport",
-        "status",
-        "step",
-        "financial_approved",
-        "financial_approved_by",
-        "financial_approved_at",
-        "priority",
-        "how_found_us",
+        'patient_id',
+        'consultation_id',
+        'out_patient',
+        'waiting_for_pooling',
+        'invoice_id',
+        'referrer_id',
+        'discount_card_id',
+        'sampler_id',
+        'acceptor_id',
+        'doctor_id',
+        'referenceCode',
+        'samplerGender',
+        'howReport',
+        'status',
+        'step',
+        'financial_approved',
+        'financial_approved_by',
+        'financial_approved_at',
+        'priority',
+        'how_found_us',
     ];
 
     protected $casts = [
-        "out_patient" => "boolean",
-        "waiting_for_pooling" => "boolean",
-        "howReport" => "json",
-        "restore_point" => "json",
-        "status" => AcceptanceStatus::class,
-        "priority" => AcceptancePriority::class,
+        'out_patient' => 'boolean',
+        'waiting_for_pooling' => 'boolean',
+        'howReport' => 'json',
+        'restore_point' => 'json',
+        'status' => AcceptanceStatus::class,
+        'priority' => AcceptancePriority::class,
     ];
 
     /** @var list<string> */
     protected $searchable = [
-        "referenceCode",
-        "patient.fullName",
-        "patient.idNo",
-        "patient.phone",
-        "samples.barcode"
+        'referenceCode',
+        'patient.fullName',
+        'patient.idNo',
+        'patient.phone',
+        'samples.barcode',
     ];
 
     protected $appends = [
-        "referred",
+        'referred',
     ];
 
     public function getReferredAttribute(): bool
     {
         return boolval($this->referrer_id);
+    }
+
+    /**
+     * Whether the patient is texted about this acceptance. SMS is the only patient message
+     * channel: WhatsApp sending is switched off, so an older "WhatsApp" choice is sent as SMS.
+     */
+    public function notifiesPatientBySms(): bool
+    {
+        $howReport = $this->howReport ?? [];
+
+        return ! empty($howReport['sms']) || ! empty($howReport['whatsapp']);
     }
 
     /** @return BelongsTo<Patient, $this> */
@@ -159,7 +171,7 @@ class Acceptance extends Model
     /** @return BelongsTo<User, $this> */
     public function acceptor(): BelongsTo
     {
-        return $this->belongsTo(User::class, "acceptor_id");
+        return $this->belongsTo(User::class, 'acceptor_id');
     }
 
     /** @return BelongsTo<Doctor, $this> */
@@ -168,11 +180,10 @@ class Acceptance extends Model
         return $this->belongsTo(Doctor::class);
     }
 
-
     /** @return BelongsTo<User, $this> */
     public function sampler(): BelongsTo
     {
-        return $this->belongsTo(User::class,"sampler_id");
+        return $this->belongsTo(User::class, 'sampler_id');
     }
 
     /** @return BelongsTo<Consultation, $this> */
@@ -184,7 +195,7 @@ class Acceptance extends Model
     /** @return BelongsTo<User, $this> */
     public function financialApprovedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, "financial_approved_by");
+        return $this->belongsTo(User::class, 'financial_approved_by');
     }
 
     /** @return HasMany<AcceptanceItem, $this> */
@@ -208,8 +219,8 @@ class Acceptance extends Model
     /** @return MorphOne<Document, $this> */
     public function prescription(): MorphOne
     {
-        return $this->morphOne(Document::class, "related")
-            ->where("tag", "prescription");
+        return $this->morphOne(Document::class, 'related')
+            ->where('tag', 'prescription');
     }
 
     public function samples(): HasManyDeep
@@ -227,6 +238,7 @@ class Acceptance extends Model
             ]
         );
     }
+
     // In your Acceptance model
     /** @return HasOne<AcceptanceItem, $this> */
     public function reportDate(): HasOne
@@ -238,5 +250,4 @@ class Acceptance extends Model
             ->groupBy('acceptance_items.acceptance_id')
             ->withDefault(['report_date' => null]);
     }
-
 }
