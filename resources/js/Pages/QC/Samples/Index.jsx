@@ -27,9 +27,13 @@ import {
 } from '@mui/material';
 import { CheckCircle, Cancel, QrCode, Science } from '@mui/icons-material';
 import { formatDate } from '@/Services/helper.js';
+import QcFilters, { activeFilters } from './Components/QcFilters';
 
 const SamplesIndex = () => {
-    const { samples } = usePage().props;
+    const { samples, sections = [], sampleTypes = [], filters = {} } = usePage().props;
+
+    const applyFilters = (next) =>
+        router.get(route('qc.samples.index'), next, { preserveState: true, preserveScroll: true });
     const theme = useTheme();
 
     const [rejectDialog, setRejectDialog] = useState({ open: false, sampleId: null });
@@ -70,6 +74,13 @@ const SamplesIndex = () => {
                 <PageHeader
                     title="Sample QC"
                     subtitle={`${samples.total} sample${samples.total !== 1 ? 's' : ''} pending QC approval`}
+                />
+
+                <QcFilters
+                    sections={sections}
+                    sampleTypes={sampleTypes}
+                    filters={filters}
+                    onApply={applyFilters}
                 />
 
                 <Paper elevation={1} sx={{ borderRadius: 2, overflow: 'hidden' }}>
@@ -242,7 +253,10 @@ const SamplesIndex = () => {
                                 count={samples.last_page}
                                 page={samples.current_page}
                                 onChange={(_, p) =>
-                                    router.get(route('qc.samples.index'), { page: p })
+                                    router.get(route('qc.samples.index'), {
+                                        ...activeFilters(filters),
+                                        page: p,
+                                    })
                                 }
                                 color="primary"
                                 showFirstButton

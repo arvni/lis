@@ -1,12 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\QC;
 
 use App\Domains\Reception\Enums\AcceptanceStatus;
 use App\Domains\Reception\Models\Sample;
 use App\Domains\Reception\Services\AcceptanceItemStateService;
 use App\Domains\Reception\Services\AcceptanceService;
+use App\Domains\Reception\Services\SampleQcService;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -14,21 +18,24 @@ class ApproveSampleQCController extends Controller
 {
     public function __construct(
         private readonly AcceptanceItemStateService $stateService,
-        private readonly AcceptanceService          $acceptanceService,
+        private readonly AcceptanceService $acceptanceService,
+        private readonly SampleQcService $sampleQcService,
     ) {}
 
-    public function __invoke(Request $request, Sample $sample): \Illuminate\Http\RedirectResponse
+    public function __invoke(Request $request, Sample $sample): RedirectResponse
     {
         Gate::authorize('QC.Samples.Approve Sample');
+        // Only users who may open a section this sample goes to (see SampleQcService).
+        abort_unless($this->sampleQcService->canReview($sample), 403, 'This sample goes to a section you cannot open.');
 
         if ($sample->qc_status !== 'pending') {
             return redirect()->back()->with('status', 'Sample is not pending QC.');
         }
 
         $sample->update([
-            'qc_status'         => 'approved',
+            'qc_status' => 'approved',
             'qc_approved_by_id' => auth()->id(),
-            'qc_approved_at'    => now(),
+            'qc_approved_at' => now(),
         ]);
 
         // Create first AcceptanceItemState for each active acceptance item
