@@ -104,6 +104,18 @@ class LaboratoryAdapter
     }
 
     /**
+     * The workflow a MethodTest's method runs on, or null when the method has
+     * none — used to tell whether an item that is already under way can be
+     * moved onto another test without leaving its workflow.
+     */
+    public function findWorkflowIdForMethodTest(int|string $methodTestId): ?int
+    {
+        $workflowId = $this->methodTestRepository->findMethodTestById($methodTestId)?->method?->workflow_id;
+
+        return $workflowId === null ? null : (int) $workflowId;
+    }
+
+    /**
      * Plain test lookup (no eager loads, unlike getTestById) — used by the pricing cascade.
      */
     public function findTest(int|string $id): ?Test

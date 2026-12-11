@@ -153,3 +153,60 @@ describe('Acceptance/TestConfigStep method selection', () => {
         expect(update.discount).toBe(25); // 25% ceiling, not the 80 asked for
     });
 });
+
+describe('TestConfigStep — item already under way', () => {
+    const lockedData = () =>
+        baseData({
+            method_test: {
+                id: null,
+                method: null,
+                test: {
+                    id: 9,
+                    name: 'CBC',
+                    type: 'TEST',
+                    method_tests: [
+                        { id: 1, status: true, method: method({ workflow_id: 7 }) },
+                        {
+                            id: 2,
+                            status: true,
+                            method: method({ id: 5, name: 'Auto', price: 200, workflow_id: 8 }),
+                        },
+                    ],
+                },
+            },
+        });
+
+    const renderLocked = (data, change, workflowId) =>
+        render(
+            <TestConfigStep
+                type="TEST"
+                data={data}
+                errors={{}}
+                maxDiscount={100}
+                patient={{ id: 1, fullName: 'Demo Patient' }}
+                workflowLock={{ workflowId }}
+                onChange={change}
+            />,
+        );
+
+    it('lets a method on the same workflow be picked', () => {
+        const change = vi.fn();
+        renderLocked(lockedData(), change, 7);
+        fireEvent.click(screen.getByText('Manual'));
+        expect(change).toHaveBeenCalledWith(
+            expect.objectContaining({ method_test: expect.objectContaining({ id: 1 }) }),
+        );
+    });
+
+    it('ignores a click on a method that uses another workflow', () => {
+        const change = vi.fn();
+        renderLocked(lockedData(), change, 7);
+        fireEvent.click(screen.getByText('Auto'));
+        expect(change).not.toHaveBeenCalled();
+    });
+
+    it('warns when no method of the test uses the workflow', () => {
+        renderLocked(lockedData(), vi.fn(), 99);
+        expect(screen.getByText(/none of these methods use its workflow/)).toBeTruthy();
+    });
+});

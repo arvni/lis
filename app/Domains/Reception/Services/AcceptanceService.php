@@ -469,9 +469,10 @@ class AcceptanceService
 
     /**
      * Record on the DTO's timeline that the item is being moved onto another
-     * test — and refuse the move outright once the item has a sample, a
-     * workflow state or a report, because none of those would still describe
-     * the test the item would end up on.
+     * test, and refuse the move when the item could not carry on as the new
+     * test: once it has a report, never; once it has a sample or a workflow
+     * state, only onto a method that runs the same workflow, so the samples
+     * and states already there still belong to the path the item is on.
      *
      * @throws AcceptanceItemTestNotChangeableException
      */
@@ -481,10 +482,17 @@ class AcceptanceService
             return;
         }
 
-        if ($acceptanceItem->acceptanceItemStates()->exists()
-            || $acceptanceItem->activeSamples()->exists()
-            || $acceptanceItem->report()->exists()) {
-            throw new AcceptanceItemTestNotChangeableException($acceptanceItem->id);
+        if ($acceptanceItem->report()->exists()) {
+            throw AcceptanceItemTestNotChangeableException::reported($acceptanceItem->id);
+        }
+
+        if ($acceptanceItem->acceptanceItemStates()->exists() || $acceptanceItem->activeSamples()->exists()) {
+            $currentWorkflowId = $this->laboratoryAdapter->findWorkflowIdForMethodTest($acceptanceItem->method_test_id);
+            $newWorkflowId = $this->laboratoryAdapter->findWorkflowIdForMethodTest($dto->methodTestId);
+
+            if ($currentWorkflowId === null || $currentWorkflowId !== $newWorkflowId) {
+                throw AcceptanceItemTestNotChangeableException::workflowDiffers($acceptanceItem->id);
+            }
         }
 
         $from = $this->laboratoryAdapter->findTestByMethodTestId($acceptanceItem->method_test_id)->name
