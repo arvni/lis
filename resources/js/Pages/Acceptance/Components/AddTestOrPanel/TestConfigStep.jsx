@@ -24,9 +24,18 @@ import MethodTable from './MethodTable';
 import SampleRow from './SampleRow';
 import PricingSection from './PricingSection';
 import { discountTotalFor } from '../discountTotals';
+import { sameWorkflow } from './workflowLock';
 
 // ─── Test/Service Configure Step ───────────────────────────────────────────────
-const TestConfigStep = ({ type, data, errors, maxDiscount, patient, onChange }) => {
+const TestConfigStep = ({
+    type,
+    data,
+    errors,
+    maxDiscount,
+    patient,
+    workflowLock = null,
+    onChange,
+}) => {
     const [expanded, setExpanded] = useState({ method: true, samples: false, pricing: false });
     const toggle = (key) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -58,6 +67,7 @@ const TestConfigStep = ({ type, data, errors, maxDiscount, patient, onChange }) 
     const handleMethodSelect = (methodId) => {
         const mt = methodTests.find((m) => m.id === methodId);
         if (!mt?.method) return;
+        if (workflowLock && !sameWorkflow(mt.method, workflowLock)) return;
         const pCount = mt.method.no_patient || 1;
         const defaultPatient = patient ? { id: patient.id, name: patient.fullName } : null;
         const defaultSamples = isService
@@ -175,6 +185,7 @@ const TestConfigStep = ({ type, data, errors, maxDiscount, patient, onChange }) 
                         methodTests={methodTests}
                         selectedId={selectedMethod}
                         onSelect={handleMethodSelect}
+                        workflowLock={workflowLock}
                     />
                 </AccordionDetails>
             </Accordion>
@@ -218,7 +229,10 @@ const TestConfigStep = ({ type, data, errors, maxDiscount, patient, onChange }) 
                         sx={{ bgcolor: errors.samples ? 'error.50' : 'grey.50', borderRadius: 1 }}
                     >
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <PersonIcon fontSize="small" color={errors.samples ? 'error' : 'action'} />
+                            <PersonIcon
+                                fontSize="small"
+                                color={errors.samples ? 'error' : 'action'}
+                            />
                             <Typography variant="subtitle2">Sample Configuration</Typography>
                             <Chip
                                 label={`${samples.length} / ${maxSamples}`}
@@ -278,7 +292,10 @@ const TestConfigStep = ({ type, data, errors, maxDiscount, patient, onChange }) 
                         }}
                     >
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <CalculateIcon fontSize="small" color={errors.price ? 'error' : 'action'} />
+                            <CalculateIcon
+                                fontSize="small"
+                                color={errors.price ? 'error' : 'action'}
+                            />
                             <Typography variant="subtitle2">Pricing & Discounts</Typography>
                             {data.price > 0 && (
                                 <Chip

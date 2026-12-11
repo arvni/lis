@@ -37,9 +37,10 @@ class UpdateAcceptanceItemController extends Controller
                 "panels" => $request->input("panels", []),
             ]);
         } catch (AcceptanceItemTestNotChangeableException $e) {
-            // The editor hides the test picker for an item that is already under
-            // way, but a stale page can still get here — answer with an error the
-            // dialog can surface instead of a 500.
+            // An item under way can only move to a test on the same workflow, and
+            // a reported one not at all. The editor greys out the other methods,
+            // but a stale page can still get here — answer with an error the page
+            // can surface instead of a 500.
             return back()->withErrors(["message" => $e->getMessage()]);
         }
 

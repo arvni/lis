@@ -45,6 +45,15 @@ const AddTestOrPanel = ({
     // row is updated in place. A panel cannot: its items are a structure, not a
     // single row, so it stays what it is.
     const canChangeItem = isEditTest && !isEditPanel;
+    // Once the item is under way (a sample taken or a workflow step reached) it
+    // can still move to another test or method, but only one that runs the same
+    // workflow, so the samples and states already there stay valid.
+    const isStarted =
+        isEditTest &&
+        Boolean(initialTestData?.latest_state || initialTestData?.active_samples?.length);
+    const workflowLock = isStarted
+        ? { workflowId: initialTestData?.method_test?.method?.workflow_id ?? null }
+        : null;
 
     const initType = useCallback(() => {
         if (isEditPanel) return 'PANEL';
@@ -215,7 +224,9 @@ const AddTestOrPanel = ({
             slotProps={{ paper: { sx: { borderRadius: 2, maxHeight: '92vh' } } }}
         >
             <DialogTitle sx={{ bgcolor: 'primary.main', color: 'white', py: 1.5, px: 3 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box
+                    sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {isPanel ? <PlaylistAddCheck /> : <Science />}
                         <Typography variant="h6">
@@ -287,6 +298,7 @@ const AddTestOrPanel = ({
                         errors={errors}
                         maxDiscount={maxDiscount}
                         patient={patient}
+                        workflowLock={workflowLock}
                         onChange={handleTestChange}
                     />
                 )}

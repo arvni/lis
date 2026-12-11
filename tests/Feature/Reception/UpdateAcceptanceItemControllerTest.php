@@ -9,6 +9,7 @@ use App\Domains\Laboratory\Models\MethodTest;
 use App\Domains\Laboratory\Models\Section;
 use App\Domains\Laboratory\Models\SectionGroup;
 use App\Domains\Laboratory\Models\Test;
+use App\Domains\Laboratory\Models\Workflow;
 use App\Domains\Reception\Enums\AcceptanceItemStateStatus;
 use App\Domains\Reception\Enums\AcceptanceStatus;
 use App\Domains\Reception\Models\Acceptance;
@@ -63,7 +64,7 @@ class UpdateAcceptanceItemControllerTest extends TestCase
         return $user;
     }
 
-    private function makeMethodTestId(?string $testName = null): int
+    private function makeMethodTestId(?string $testName = null, ?int $workflowId = null): int
     {
         $test = Test::create([
             'name'      => $testName ?? 'Test ' . Str::random(4),
@@ -80,6 +81,7 @@ class UpdateAcceptanceItemControllerTest extends TestCase
             'status'          => true,
             'no_patient'      => 1,
             'no_sample'       => 1,
+            'workflow_id'     => $workflowId,
         ]);
 
         return (int) MethodTest::create([
@@ -253,12 +255,13 @@ class UpdateAcceptanceItemControllerTest extends TestCase
         $this->assertStringContainsString('Edited By', implode(' ', $item->timeline));
     }
 
-    public function test_refuses_to_change_the_test_once_the_item_has_a_workflow_state(): void
+    private function makeWorkflowId(): int
     {
-        $acceptance = $this->createAcceptance();
-        $item = $this->createItem($acceptance, price: 100);
-        $originalMethodTestId = (int) $item->method_test_id;
+        return (int) Workflow::create(['name' => 'WF ' . Str::random(4), 'status' => true])->id;
+    }
 
+    private function giveItemAState(AcceptanceItem $item): void
+    {
         $sectionGroup = SectionGroup::create(['name' => 'SG ' . Str::random(4)]);
         $section = Section::create([
             'name'             => 'S ' . Str::random(4),
@@ -271,6 +274,32 @@ class UpdateAcceptanceItemControllerTest extends TestCase
             'parameters'         => [],
             'status'             => AcceptanceItemStateStatus::WAITING,
         ]);
+    }
+
+    public function test_refuses_to_move_a_started_item_onto_a_test_with_another_workflow(): void
+    {
+        $this->methodTestId = $this->makeMethodTestId(workflowId: $this->makeWorkflowId());
+        $acceptance = $this->createAcceptance();
+        $item = $this->createItem($acceptance, price: 100);
+        $originalMethodTestId = (int) $item->method_test_id;
+        $this->giveItemAState($item);
+
+        $payload = $this->testPayload($item, price: 100, discount: 0);
+        $payload['tests'][0]['method_test']['id'] = $this->makeMethodTestId('Vitamin D', $this->makeWorkflowId());
+
+        $this->put(route('acceptances.updateItem', $acceptance->id), $payload)
+            ->assertSessionHasErrors('message');
+
+        $item->refresh();
+        $this->assertSame($originalMethodTestId, (int) $item->method_test_id);
+    }
+
+    public function test_refuses_to_move_a_started_item_whose_method_has_no_workflow(): void
+    {
+        $acceptance = $this->createAcceptance();
+        $item = $this->createItem($acceptance, price: 100);
+        $originalMethodTestId = (int) $item->method_test_id;
+        $this->giveItemAState($item);
 
         $payload = $this->testPayload($item, price: 100, discount: 0);
         $payload['tests'][0]['method_test']['id'] = $this->makeMethodTestId('Vitamin D');
@@ -280,6 +309,28 @@ class UpdateAcceptanceItemControllerTest extends TestCase
 
         $item->refresh();
         $this->assertSame($originalMethodTestId, (int) $item->method_test_id);
+    }
+
+    public function test_moves_a_started_item_onto_a_test_with_the_same_workflow(): void
+    {
+        $workflowId = $this->makeWorkflowId();
+        $this->methodTestId = $this->makeMethodTestId(workflowId: $workflowId);
+        $acceptance = $this->createAcceptance();
+        $item = $this->createItem($acceptance, price: 100);
+        $this->giveItemAState($item);
+        $newMethodTestId = $this->makeMethodTestId('Vitamin D', $workflowId);
+
+        $payload = $this->testPayload($item, price: 100, discount: 0);
+        $payload['tests'][0]['method_test']['id'] = $newMethodTestId;
+
+        $this->put(route('acceptances.updateItem', $acceptance->id), $payload)
+            ->assertSessionHasNoErrors();
+
+        $item->refresh();
+        $this->assertSame($newMethodTestId, (int) $item->method_test_id);
+        // The workflow state stays with the row.
+        $this->assertSame(1, AcceptanceItemState::where('acceptance_item_id', $item->id)->count());
+        $this->assertStringContainsString('Vitamin D', implode(' ', $item->timeline));
     }
 
     public function test_still_allows_editing_an_item_that_has_a_state_as_long_as_the_test_stays(): void
