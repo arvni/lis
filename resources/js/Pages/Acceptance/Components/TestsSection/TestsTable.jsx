@@ -56,6 +56,9 @@ const TestsTable = ({
     const hasActions =
         onEditPanel || onDeletePanel || onEditTest || onDeleteTest || onEjectPanel || onPromoteTest;
 
+    // Name, Code, Full Name, Type, Method, Patient, Tags + the optional columns.
+    const columnCount = 7 + (onPromoteTest ? 1 : 0) + (showPrices ? 2 : 0) + (hasActions ? 1 : 0);
+
     if (!hasItems) return null;
 
     return (
@@ -112,7 +115,6 @@ const TestsTable = ({
                             <TableCell>Method</TableCell>
                             <TableCell>Patient</TableCell>
                             <TableCell>Tags</TableCell>
-                            <TableCell>Details</TableCell>
                             {showPrices && (
                                 <>
                                     <TableCell align="right">Discount</TableCell>
@@ -135,6 +137,7 @@ const TestsTable = ({
                                 onEject={onEjectPanel ? () => onEjectPanel(panel) : null}
                                 hasSelectionColumn={Boolean(onPromoteTest)}
                                 showPrices={showPrices}
+                                columnCount={columnCount}
                             />
                         ))}
 
@@ -150,6 +153,7 @@ const TestsTable = ({
                                 selected={selectedIds.includes(test.id)}
                                 onSelect={onPromoteTest ? handleSelect : null}
                                 showPrices={showPrices}
+                                columnCount={columnCount}
                             />
                         ))}
                     </TableBody>
@@ -157,7 +161,7 @@ const TestsTable = ({
                     {showTotal && showPrices && (
                         <TableFooter>
                             <TableRow>
-                                <TableCell colSpan={onPromoteTest ? 9 : 8} align="right">
+                                <TableCell colSpan={onPromoteTest ? 8 : 7} align="right">
                                     <Typography variant="subtitle1" fontWeight="bold">
                                         Total:
                                     </Typography>
