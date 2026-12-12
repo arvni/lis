@@ -8,14 +8,18 @@ use App\Domains\Reception\Adapters\WorkflowAdapter;
 use App\Domains\Reception\Models\Sample;
 use App\Domains\Reception\Repositories\SampleRepository;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Sample QC by section. A sample waiting for QC belongs to the first section of each of its tests'
  * workflows (where it goes once approved); a user sees and reviews it when they may open one of
  * those sections. Samples going to no section are shown to everyone, so none get stuck.
+ * A user with VIEW_ALL_PERMISSION may open every section here, whatever their section access.
  */
 class SampleQcService
 {
+    public const VIEW_ALL_PERMISSION = 'QC.Samples.View All Samples';
+
     public function __construct(
         private readonly SampleRepository $sampleRepository,
         private readonly WorkflowAdapter $workflowAdapter,
@@ -62,12 +66,13 @@ class SampleQcService
     private function scope(?int $sectionId): array
     {
         $firstSections = $this->workflowAdapter->firstSectionsByWorkflow();
-        $permitted = array_flip($this->workflowAdapter->permittedSectionIds());
+        $seesAll = Gate::allows(self::VIEW_ALL_PERMISSION);
+        $permitted = $seesAll ? [] : array_flip($this->workflowAdapter->permittedSectionIds());
 
         $visible = [];
         $sections = [];
         foreach ($firstSections as $workflowId => $section) {
-            if (! isset($permitted[$section['id']])) {
+            if (! $seesAll && ! isset($permitted[$section['id']])) {
                 continue;
             }
             $sections[$section['id']] = $section;
