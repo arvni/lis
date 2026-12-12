@@ -149,6 +149,30 @@ class SampleQcBySectionTest extends TestCase
         $this->assertSame('approved', $this->sampleUnsectioned->fresh()->qc_status);
     }
 
+    public function test_the_view_all_permission_lists_every_sample_and_section_without_section_access(): void
+    {
+        $user = $this->qcUser([], ['QC.Samples.View All Samples']);
+
+        $this->assertEqualsCanonicalizing(['BC-A', 'BC-B', 'BC-NONE'], $this->listedBarcodes(user: $user));
+        $this->actingAs($user)->get(route('qc.samples.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('sections', [
+                ['id' => $this->sectionB->id, 'name' => 'Extraction-QF'],
+                ['id' => $this->sectionA->id, 'name' => 'Sample QC-seq'],
+            ]));
+        $this->assertSame(['BC-B'], $this->listedBarcodes(user: $user, sectionId: $this->sectionB->id));
+    }
+
+    public function test_the_view_all_permission_lets_any_sample_be_approved_or_rejected(): void
+    {
+        $this->actingAs($this->qcUser([$this->sectionA], ['QC.Samples.View All Samples']));
+
+        $this->post(route('qc.samples.approve', $this->sampleB))->assertSessionHasNoErrors()->assertRedirect();
+        $this->post(route('qc.samples.reject', $this->sampleA), ['rejection_reason' => 'Clotted'])->assertRedirect();
+
+        $this->assertSame('approved', $this->sampleB->fresh()->qc_status);
+        $this->assertSame('rejected', $this->sampleA->fresh()->qc_status);
+    }
+
     public function test_search_matches_barcode_and_patient(): void
     {
         $user = $this->qcUser([$this->sectionA, $this->sectionB]);
@@ -212,11 +236,14 @@ class SampleQcBySectionTest extends TestCase
         return $barcodes;
     }
 
-    /** @param list<Section> $sections */
-    private function qcUser(array $sections): User
+    /**
+     * @param  list<Section>  $sections
+     * @param  list<string>  $extraPermissions
+     */
+    private function qcUser(array $sections, array $extraPermissions = []): User
     {
         $user = User::factory()->create();
-        $permissions = ['QC.Samples.List Samples', 'QC.Samples.Approve Sample'];
+        $permissions = ['QC.Samples.List Samples', 'QC.Samples.Approve Sample', ...$extraPermissions];
         foreach ($sections as $section) {
             $permissions[] = "Sections.{$this->group->id}.Section.{$section->id}";
         }

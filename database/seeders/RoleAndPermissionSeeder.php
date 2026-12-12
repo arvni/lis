@@ -421,6 +421,7 @@ class RoleAndPermissionSeeder extends Seeder
                 'Samples' => [
                     'List Samples',
                     'Approve Sample',
+                    'View All Samples',
                 ],
             ],
             'Document' => [
