@@ -18,9 +18,9 @@ import {
     CircularProgress,
 } from '@mui/material';
 import { ErrorOutlined as ErrorOutline } from '@mui/icons-material';
-import { PriorityChip, TATBar, SkeletonRows } from './widgets';
+import { PriorityChip, TATBar, SkeletonRows, WorkingDays } from './widgets';
 
-const ActiveItemsTable = ({ itemsData, itemsLoading, onPageChange }) => {
+const ActiveItemsTable = ({ itemsData, itemsLoading, waitingForPooling, onPageChange }) => {
     const theme = useTheme();
 
     return (
@@ -43,6 +43,11 @@ const ActiveItemsTable = ({ itemsData, itemsLoading, onPageChange }) => {
                     color="primary"
                     variant="outlined"
                 />
+                {waitingForPooling > 0 && (
+                    <Typography variant="caption" color="text.secondary">
+                        {waitingForPooling} waiting for pooling, not started
+                    </Typography>
+                )}
                 {itemsLoading && <CircularProgress size={16} sx={{ ml: 'auto' }} />}
             </Box>
             <TableContainer sx={{ maxHeight: 500 }}>
@@ -53,17 +58,18 @@ const ActiveItemsTable = ({ itemsData, itemsLoading, onPageChange }) => {
                             <TableCell>Tests</TableCell>
                             <TableCell>Sections</TableCell>
                             <TableCell>Priority</TableCell>
-                            <TableCell>Last Added</TableCell>
+                            <TableCell>TAT Started</TableCell>
                             <TableCell>Deadline</TableCell>
+                            <TableCell>Working Days</TableCell>
                             <TableCell>TAT Progress</TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {itemsLoading && itemsData.data.length === 0 ? (
-                            <SkeletonRows count={8} cols={7} />
+                            <SkeletonRows count={8} cols={8} />
                         ) : itemsData.data.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                                <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
                                     <Typography color="text.secondary">
                                         No active acceptances
                                     </Typography>
@@ -153,7 +159,13 @@ const ActiveItemsTable = ({ itemsData, itemsLoading, onPageChange }) => {
                                         <PriorityChip priority={row.priority} />
                                     </TableCell>
                                     <TableCell>
-                                        <Tooltip title="TAT clock starts from when the last test was added">
+                                        <Tooltip
+                                            title={
+                                                row.started_after_pooling
+                                                    ? 'TAT started when pooling ended'
+                                                    : 'TAT started when the last test was added'
+                                            }
+                                        >
                                             <Typography variant="body2" color="text.secondary">
                                                 {row.start_time
                                                     ? new Date(row.start_time).toLocaleDateString()
@@ -164,7 +176,7 @@ const ActiveItemsTable = ({ itemsData, itemsLoading, onPageChange }) => {
                                     <TableCell>
                                         {row.deadline ? (
                                             <Tooltip
-                                                title={`${row.elapsed_working_days}d elapsed / ${row.max_tat}d TAT · ${row.active_items_count} pending test(s)`}
+                                                title={`${row.active_items_count} pending test(s)`}
                                             >
                                                 <Stack
                                                     direction="row"
@@ -197,6 +209,9 @@ const ActiveItemsTable = ({ itemsData, itemsLoading, onPageChange }) => {
                                         ) : (
                                             '—'
                                         )}
+                                    </TableCell>
+                                    <TableCell>
+                                        <WorkingDays row={row} />
                                     </TableCell>
                                     <TableCell sx={{ minWidth: 120 }}>
                                         {row.max_tat > 0 ? (

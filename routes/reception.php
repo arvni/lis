@@ -48,6 +48,8 @@ use App\Http\Controllers\Reception\TagAssignmentController;
 use App\Http\Controllers\Reception\TagController;
 use App\Http\Controllers\Reception\TATDashboardController;
 use App\Http\Controllers\Reception\TatAlertRuleController;
+use App\Http\Controllers\Reception\UpdateWorkingWeekdaysController;
+use App\Http\Controllers\Reception\WorkingDayExceptionController;
 use App\Http\Controllers\Reception\EjectPanelController;
 use App\Http\Controllers\Reception\PromoteToPanelController;
 use App\Http\Controllers\Reception\ToggleReportlessAcceptanceItemController;
@@ -89,6 +91,11 @@ Route::group(["prefix" => "reception"], function () {
     Route::delete("acceptances/{acceptance}/discount-card", [AcceptanceDiscountCardController::class, "destroy"])->name("acceptances.discountCard.destroy");
     Route::put("acceptances/{acceptance}/items", UpdateAcceptanceItemController::class)->name("acceptances.updateItem");
     Route::get("tat-dashboard", TATDashboardController::class)->name("tat.dashboard");
+    Route::put("tat-dashboard/working-weekdays", UpdateWorkingWeekdaysController::class)->name("tat.workingWeekdays.update");
+    Route::resource("tat-dashboard/working-day-exceptions", WorkingDayExceptionController::class)
+        ->only("store", "destroy")
+        ->parameters(["working-day-exceptions" => "workingDayException"])
+        ->names(["store" => "tat.workingDayExceptions.store", "destroy" => "tat.workingDayExceptions.destroy"]);
     Route::resource("tat-alert-rules", TatAlertRuleController::class)->except("create", "edit", "show");
     Route::post("acceptances/{acceptance}/pooling", AddPoolingController::class)->name("acceptances.addPooling");
     Route::put("acceptances/{acceptance}/check-status", CheckAcceptanceStatusController::class)->name("acceptances.checkStatus");

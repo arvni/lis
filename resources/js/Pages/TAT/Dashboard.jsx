@@ -3,18 +3,22 @@ import { Head, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import PageHeader from '@/Components/PageHeader.jsx';
 import axios from 'axios';
-import { Box, Divider, Skeleton } from '@mui/material';
+import { Box, Button, Divider, Skeleton } from '@mui/material';
+import { CalendarMonth } from '@mui/icons-material';
 import SummaryCards from './Dashboard/SummaryCards';
 import SectionBreakdown from './Dashboard/SectionBreakdown';
 import ActiveItemsFilters from './Dashboard/ActiveItemsFilters';
 import ActiveItemsTable from './Dashboard/ActiveItemsTable';
 import AnalyticsControls from './Dashboard/AnalyticsControls';
+import WorkingDaysDialog from './Dashboard/WorkingDaysDialog';
+import { WEEKDAYS } from './Dashboard/constants';
 
 const TATCharts = lazy(() => import('./TATCharts'));
 
 // ── Main component ────────────────────────────────────────────────────────────
 const Dashboard = () => {
-    const { summary, items_count, filters: serverFilters } = usePage().props;
+    const { summary, items_count, filters: serverFilters, calendar } = usePage().props;
+    const [calendarOpen, setCalendarOpen] = useState(false);
 
     // ── Active items state ────────────────────────────────────────────────────
     const [filters, setFilters] = useState({
@@ -113,6 +117,12 @@ const Dashboard = () => {
         fetchAnalytics(a);
     };
 
+    // Every day count on the page depends on the calendar.
+    const handleCalendarChanged = () => {
+        fetchItems(filters, itemsData.meta.current_page);
+        fetchAnalytics(af);
+    };
+
     const handlePageChange = (_, page) => fetchItems(filters, page);
 
     const chartData = useMemo(
@@ -130,8 +140,25 @@ const Dashboard = () => {
             <Box sx={{ p: { xs: 1, sm: 2, md: 3 } }}>
                 <PageHeader
                     title="TAT Dashboard"
-                    subtitle="Turnaround time monitoring for active lab items"
+                    subtitle={`Turnaround time in working days (${calendar.weekdays.map((d) => WEEKDAYS[d]).join(', ')}, without holidays)`}
+                    actions={
+                        <Button
+                            variant="outlined"
+                            startIcon={<CalendarMonth />}
+                            onClick={() => setCalendarOpen(true)}
+                        >
+                            Working Days
+                        </Button>
+                    }
                 />
+                {calendarOpen && (
+                    <WorkingDaysDialog
+                        open
+                        onClose={() => setCalendarOpen(false)}
+                        calendar={calendar}
+                        onChanged={handleCalendarChanged}
+                    />
+                )}
 
                 {/* ── Summary cards ─────────────────────────────────────────── */}
                 <SummaryCards summary={summary} />
@@ -151,6 +178,7 @@ const Dashboard = () => {
                 <ActiveItemsTable
                     itemsData={itemsData}
                     itemsLoading={itemsLoading}
+                    waitingForPooling={summary.waiting_for_pooling}
                     onPageChange={handlePageChange}
                 />
 

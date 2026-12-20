@@ -85,6 +85,33 @@ export const TATBar = ({ pct, isBreached }) => {
     );
 };
 
+// ── Working days used and left ────────────────────────────────────────────────
+const remainingLabel = ({ remaining_working_days: left, is_breached: isBreached }) => {
+    if (left < 0) return `${-left} overdue`;
+    if (left === 0) return isBreached ? 'Overdue' : 'Due today';
+    return `${left} left`;
+};
+
+export const WorkingDays = ({ row }) => {
+    if (!row.max_tat) {
+        return <Typography variant="body2">{row.elapsed_working_days} elapsed</Typography>;
+    }
+    return (
+        <>
+            <Typography variant="body2" noWrap>
+                {row.elapsed_working_days} of {row.max_tat}
+            </Typography>
+            <Typography
+                variant="caption"
+                noWrap
+                color={row.is_breached ? 'error.main' : 'text.secondary'}
+            >
+                {remainingLabel(row)}
+            </Typography>
+        </>
+    );
+};
+
 // ── Row skeleton ──────────────────────────────────────────────────────────────
 export const SkeletonRows = ({ count = 5, cols = 7 }) => (
     <>

@@ -421,7 +421,6 @@ app/Domains/Reception/Services/ReportApprovalService.php
 app/Domains/Reception/Services/ReportDataService.php
 app/Domains/Reception/Services/SampleEntryService.php
 app/Domains/Reception/Services/SampleService.php
-app/Domains/Reception/Services/TATService.php
 app/Domains/Reception/Services/TagService.php
 app/Domains/Reception/Services/WorkflowProgressionService.php
 app/Domains/Reception/Traits/ExtractsTagFilterIds.php
@@ -664,7 +663,6 @@ app/Http/Controllers/Reception/ReportController.php
 app/Http/Controllers/Reception/SampleCollectionController.php
 app/Http/Controllers/Reception/SampleController.php
 app/Http/Controllers/Reception/ShowAcceptanceItemController.php
-app/Http/Controllers/Reception/TATDashboardController.php
 app/Http/Controllers/Reception/TagAssignmentController.php
 app/Http/Controllers/Reception/TagController.php
 app/Http/Controllers/Reception/ToggleReportlessAcceptanceItemController.php

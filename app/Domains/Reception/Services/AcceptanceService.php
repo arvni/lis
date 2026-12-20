@@ -321,7 +321,7 @@ class AcceptanceService
                     $finalizedStatus = $this->resolveFinalizedStatus($acceptance);
                     $acceptance = $this->acceptanceRepository->updateAcceptance($acceptance, [
                         'step' => 5,
-                        'waiting_for_pooling' => $acceptanceDTO->waitingForPooling,
+                        ...$this->poolingAttributes($acceptance, $acceptanceDTO->waitingForPooling),
                     ]);
                     // Through the status service, not the repository: a status
                     // change has to mirror onto the linked referrer orders and
@@ -514,6 +514,24 @@ class AcceptanceService
     }
 
     /**
+     * The pooling flag, and the moment it was cleared: TAT starts counting from there.
+     *
+     * @return array<string, mixed>
+     */
+    private function poolingAttributes(Acceptance $acceptance, bool $waitingForPooling): array
+    {
+        $attributes = ['waiting_for_pooling' => $waitingForPooling];
+
+        if ($waitingForPooling) {
+            $attributes['pooling_ended_at'] = null;
+        } elseif ($acceptance->waiting_for_pooling) {
+            $attributes['pooling_ended_at'] = now();
+        }
+
+        return $attributes;
+    }
+
+    /**
      * Process and update sampling and delivery data
      */
     private function processSamplingDeliveryData(Acceptance $acceptance, AcceptanceDTO $acceptanceDTO): void
@@ -524,7 +542,7 @@ class AcceptanceService
             'samplerGender' => $acceptanceDTO->samplerGender,
             'out_patient' => $acceptanceDTO->outPatient,
             'sampler_id' => $acceptanceDTO->samplerId,
-            'waiting_for_pooling' => $acceptanceDTO->waitingForPooling,
+            ...$this->poolingAttributes($acceptance, $acceptanceDTO->waitingForPooling),
             'how_found_us' => $acceptanceDTO->howFoundUs,
         ];
 

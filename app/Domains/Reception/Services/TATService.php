@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domains\Reception\Services;
 
 use App\Domains\Laboratory\Enums\TestType;
@@ -14,35 +16,29 @@ use Illuminate\Support\Facades\DB;
 
 class TATService
 {
-    private const WEEKEND_DAYS = [Carbon::FRIDAY, Carbon::SATURDAY];
+    public function __construct(private readonly WorkingCalendarService $calendar) {}
 
     // ── Working-day helpers ───────────────────────────────────────────────────
 
     public function addWorkingDays(Carbon $date, int $days): Carbon
     {
-        $result = $date->copy();
-        $remaining = $days;
-        while ($remaining > 0) {
-            $result->addDay();
-            if (!in_array($result->dayOfWeek, self::WEEKEND_DAYS)) {
-                $remaining--;
-            }
-        }
-        return $result;
+        return $this->calendar->addWorkingDays($date, $days);
     }
 
     public function elapsedWorkingDays(Carbon $from, Carbon $to): int
     {
-        $count = 0;
-        $cursor = $from->copy()->startOfDay();
-        $end = $to->copy()->startOfDay();
-        while ($cursor->lt($end)) {
-            $cursor->addDay();
-            if (!in_array($cursor->dayOfWeek, self::WEEKEND_DAYS)) {
-                $count++;
-            }
-        }
-        return $count;
+        return $this->calendar->elapsedWorkingDays($from, $to);
+    }
+
+    /**
+     * When the TAT clock starts for an item: when it was added, or when pooling
+     * ended if the acceptance was still waiting for pooling at that time.
+     */
+    public function clockStart(mixed $itemCreatedAt, mixed $poolingEndedAt): Carbon
+    {
+        $start = Carbon::parse($itemCreatedAt);
+
+        return $poolingEndedAt ? $start->max(Carbon::parse($poolingEndedAt)) : $start;
     }
 
     // ── Base acceptance query ─────────────────────────────────────────────────
@@ -54,10 +50,10 @@ class TATService
     /**
      * @return Builder<Acceptance>
      */
-    private function buildBaseQuery(array $filters): Builder
+    private function buildBaseQuery(array $filters, bool $waitingForPooling = false): Builder
     {
         $query = Acceptance::query()
-            ->where('waiting_for_pooling', false)
+            ->where('waiting_for_pooling', $waitingForPooling)
             ->whereNotIn('status', [
                 AcceptanceStatus::REPORTED->value,
                 AcceptanceStatus::CANCELLED->value,
@@ -159,9 +155,8 @@ class TATService
     {
         $items = $acceptance->acceptanceItems;
 
-        // TAT start = datetime of the LAST item added to this acceptance
-        $lastItemAt = $items->max('created_at');
-        $startTime  = $lastItemAt ? Carbon::parse($lastItemAt) : Carbon::parse($acceptance->created_at);
+        // TAT start = datetime of the LAST item added to this acceptance, or the end of pooling if later
+        $startTime = $this->clockStart($items->max('created_at') ?? $acceptance->created_at, $acceptance->pooling_ended_at);
 
         // TAT = max turnaround_time across all active items
         $maxTat = (int) $items->max(fn($i) => $i->method->turnaround_time ?? 0);
@@ -192,6 +187,8 @@ class TATService
             'start_time'           => $startTime->toDateTimeString(),
             'deadline'             => $deadline?->toDateTimeString(),
             'elapsed_working_days' => $elapsed,
+            'remaining_working_days' => $maxTat > 0 ? $maxTat - $elapsed : null,
+            'started_after_pooling' => $acceptance->pooling_ended_at !== null && $startTime->equalTo($acceptance->pooling_ended_at),
             'progress_pct'         => $progressPct,
             'is_breached'          => $isBreached,
             'is_at_risk'           => !$isBreached && $progressPct !== null && $progressPct >= 70,
@@ -221,6 +218,7 @@ class TATService
             'total_active' => $rows->count(),
             'breached'     => $rows->where('is_breached', true)->count(),
             'at_risk'      => $rows->where('is_at_risk', true)->count(),
+            'waiting_for_pooling' => $this->buildBaseQuery($filters, waitingForPooling: true)->count(),
             'stat_active'  => $rows->where('priority', 'stat')->count(),
             'on_time_pct'  => $this->calcOnTimePct(Carbon::now()->subDays(30), Carbon::now()),
             'by_section'   => $bySection,
@@ -250,6 +248,7 @@ class TATService
                 'tests.name as test_name',
                 'methods.turnaround_time as target_days',
                 'acceptance_items.created_at as item_created_at',
+                'acceptances.pooling_ended_at',
                 'reports.published_at as report_published_at'
             );
 
@@ -264,7 +263,7 @@ class TATService
 
                 $workingDays = $items->map(fn($item) =>
                     $this->elapsedWorkingDays(
-                        Carbon::parse($item->item_created_at),
+                        $this->clockStart($item->item_created_at, $item->pooling_ended_at),
                         Carbon::parse($item->report_published_at)
                     )
                 );
@@ -312,11 +311,13 @@ class TATService
     {
         $items = AcceptanceItem::query()
             ->whereHas('report')
+            ->whereHas('acceptance', fn($q) => $q->where('waiting_for_pooling', false))
             ->whereHas('test', fn($q) => $q->where('type', '!=', TestType::SERVICE->value))
             ->whereBetween('created_at', [$from, $to])
             ->with([
                 'method' => fn($q) => $q->select('methods.id', 'methods.turnaround_time'),
                 'report:id,acceptance_item_id,published_at',
+                'acceptance:id,pooling_ended_at',
             ])
             ->get();
 
@@ -326,7 +327,7 @@ class TATService
         $onTime = $items->filter(function (AcceptanceItem $item) {
             $tat = (int) ($item->method->turnaround_time ?? 0);
             if ($tat === 0) return true;
-            $deadline    = $this->addWorkingDays(Carbon::parse($item->created_at), $tat);
+            $deadline    = $this->addWorkingDays($this->clockStart($item->created_at, $item->acceptance?->pooling_ended_at), $tat);
             $publishedAt = $item->report?->published_at ? Carbon::parse($item->report->published_at) : null;
             return $publishedAt && $publishedAt->lte($deadline);
         })->count();

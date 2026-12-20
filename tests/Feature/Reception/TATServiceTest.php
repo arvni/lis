@@ -15,7 +15,9 @@ use App\Domains\Reception\Models\AcceptanceItem;
 use App\Domains\Reception\Models\AcceptanceItemState;
 use App\Domains\Reception\Models\Patient;
 use App\Domains\Reception\Models\Report;
+use App\Domains\Reception\Models\WorkingDayException;
 use App\Domains\Reception\Services\TATService;
+use App\Domains\Reception\Services\WorkingCalendarService;
 use App\Domains\User\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,8 +34,9 @@ class TATServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        WorkingDayException::query()->delete(); // holidays added by migration
         $this->actingAs(User::factory()->create());
-        $this->service = new TATService();
+        $this->service = app(TATService::class);
 
         $group = SectionGroup::create(['name' => 'TAT Group']);
         $this->section = Section::create(['name' => 'TAT Section', 'section_group_id' => $group->id]);
@@ -91,6 +94,90 @@ class TATServiceTest extends TestCase
             Carbon::parse('2026-06-15 17:00'),
         );
         $this->assertSame(0, $count);
+    }
+
+    // ── Working calendar ───────────────────────────────────────────────────────
+
+    public function test_holidays_are_not_counted(): void
+    {
+        // Wed 2026-06-17 → Sun 21 is normally 2 working days (Thu, Sun); Thu 18 is a holiday.
+        WorkingDayException::create(['date' => '2026-06-18', 'is_working' => false, 'title' => 'Hijri New Year']);
+
+        $from = Carbon::parse('2026-06-17');
+        $this->assertSame(1, $this->service->elapsedWorkingDays($from, Carbon::parse('2026-06-21')));
+        $this->assertSame('2026-06-21', $this->service->addWorkingDays($from, 1)->toDateString());
+    }
+
+    public function test_a_worked_weekend_day_is_counted(): void
+    {
+        WorkingDayException::create(['date' => '2026-06-20', 'is_working' => true, 'title' => 'Extra Saturday']);
+
+        $this->assertSame(
+            '2026-06-20',
+            $this->service->addWorkingDays(Carbon::parse('2026-06-18'), 1)->toDateString(),
+        );
+    }
+
+    public function test_the_working_week_can_be_changed(): void
+    {
+        app(WorkingCalendarService::class)->updateWeekdays([0, 1, 2, 3, 4, 6]); // Saturday worked
+
+        $this->assertSame(
+            '2026-06-20',
+            app(TATService::class)->addWorkingDays(Carbon::parse('2026-06-18'), 1)->toDateString(),
+        );
+    }
+
+    // ── Pooling ────────────────────────────────────────────────────────────────
+
+    public function test_tat_starts_when_pooling_ended(): void
+    {
+        Carbon::setTestNow('2026-06-23 12:00'); // Tuesday
+        $acceptance = $this->makeAcceptanceWithItem(
+            AcceptanceStatus::PROCESSING,
+            turnaround: 3,
+            itemCreatedAt: Carbon::parse('2026-05-01 09:00'),
+        );
+        $acceptance->update(['pooling_ended_at' => '2026-06-22 10:00']);
+
+        $row = $this->service->getItems([])->first();
+
+        $this->assertSame('2026-06-22 10:00:00', $row['start_time']);
+        $this->assertTrue($row['started_after_pooling']);
+        $this->assertSame(1, $row['elapsed_working_days']);
+        $this->assertSame(2, $row['remaining_working_days']);
+        $this->assertFalse($row['is_breached']);
+    }
+
+    public function test_an_item_added_after_pooling_starts_when_it_was_added(): void
+    {
+        $start = $this->service->clockStart('2026-06-24 09:00:00', '2026-06-22 10:00:00');
+        $this->assertSame('2026-06-24 09:00:00', $start->toDateTimeString());
+    }
+
+    public function test_analytics_do_not_count_the_pooling_wait(): void
+    {
+        $acceptance = $this->makeAcceptanceWithItem(
+            AcceptanceStatus::REPORTED,
+            turnaround: 3,
+            itemCreatedAt: Carbon::parse('2026-06-01 08:00'),
+            publishedAt: Carbon::parse('2026-06-16 08:00'),
+        );
+        $acceptance->update(['pooling_ended_at' => '2026-06-15 08:00']);
+
+        $analytics = $this->service->getTestAnalytics(['a_from' => '2026-06-01', 'a_to' => '2026-06-30']);
+
+        $this->assertSame(1, $analytics[0]['max_days']);
+    }
+
+    public function test_summary_counts_acceptances_waiting_for_pooling_separately(): void
+    {
+        $this->makeAcceptanceWithItem(AcceptanceStatus::POOLING, pooling: true);
+
+        $summary = $this->service->getSummary([]);
+
+        $this->assertSame(0, $summary['total_active']);
+        $this->assertSame(1, $summary['waiting_for_pooling']);
     }
 
     // ── resolveAnalyticsDates ──────────────────────────────────────────────────

@@ -45,6 +45,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property int $financial_approved
  * @property bool $out_patient
  * @property bool $waiting_for_pooling
+ * @property \Illuminate\Support\Carbon|null $pooling_ended_at
  * @property int $step
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -69,6 +70,7 @@ class Acceptance extends Model
         'consultation_id',
         'out_patient',
         'waiting_for_pooling',
+        'pooling_ended_at',
         'invoice_id',
         'referrer_id',
         'discount_card_id',
@@ -90,6 +92,7 @@ class Acceptance extends Model
     protected $casts = [
         'out_patient' => 'boolean',
         'waiting_for_pooling' => 'boolean',
+        'pooling_ended_at' => 'datetime',
         'howReport' => 'json',
         'restore_point' => 'json',
         'status' => AcceptanceStatus::class,
