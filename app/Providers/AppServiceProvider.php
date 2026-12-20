@@ -12,6 +12,8 @@ use App\Domains\Billing\Policies\DiscountPartnerPolicy;
 use App\Domains\Billing\Policies\InvoicePolicy;
 use App\Domains\Billing\Policies\PaymentPolicy;
 use App\Domains\Billing\Policies\StatementPolicy;
+use App\Domains\Billing\Models\Project;
+use App\Domains\Billing\Policies\ProjectPolicy;
 use App\Domains\Consultation\Models\Consultant;
 use App\Domains\Consultation\Models\Consultation;
 use App\Domains\Consultation\Models\Customer;
@@ -160,6 +162,7 @@ class AppServiceProvider extends ServiceProvider
             'consentform' => ConsentForm::class,
             'instruction' => Instruction::class,
             'preorder' => PreOrder::class,
+            'project' => Project::class,
         ]);
 
         Gate::policy(User::class, UserPolicy::class);
@@ -208,6 +211,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Invoice::class, InvoicePolicy::class);
         Gate::policy(Payment::class, PaymentPolicy::class);
         Gate::policy(Statement::class, StatementPolicy::class);
+        Gate::policy(Project::class, ProjectPolicy::class);
         Gate::policy(DiscountPartner::class, DiscountPartnerPolicy::class);
         Gate::policy(DiscountCard::class, DiscountCardPolicy::class);
 

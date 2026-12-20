@@ -49,14 +49,18 @@ class AcceptanceRepository
         ]);
     }
 
-    /** Base subquery for the acceptance_items → method_tests → methods join used in report-date calculations. */
+    /**
+     * Base subquery for the acceptance_items → method_tests → methods join used in report-date calculations.
+     * Acceptances in a project don't follow TAT, so they have no report date (NULL).
+     */
     private function reportDateSubquery(): \Illuminate\Database\Query\Builder
     {
         return DB::table('acceptance_items')
             ->join('method_tests', 'method_tests.id', '=', 'acceptance_items.method_test_id')
             ->join('methods', 'methods.id', '=', 'method_tests.method_id')
             ->whereNull('acceptance_items.deleted_at')
-            ->whereColumn('acceptance_items.acceptance_id', 'acceptances.id');
+            ->whereColumn('acceptance_items.acceptance_id', 'acceptances.id')
+            ->whereNull('acceptances.project_id');
     }
 
     /**
@@ -162,7 +166,9 @@ class AcceptanceRepository
                     ->orWhere(function ($q) use ($dateRange) {
                         $q->whereBetween('created_at', $dateRange)
                             ->where("status", AcceptanceStatus::REPORTED);
-                    });
+                    })
+                    // No report date to go by in a project: use the registration date.
+                    ->orWhere(fn ($q) => $q->whereBetween('created_at', $dateRange)->whereNotNull('project_id'));
             })
             ->where("referrer_id", $referrerId)
             ->whereRelation("invoice", "statement_id", "=", null)
@@ -424,6 +430,9 @@ class AcceptanceRepository
         }
         if (isset($filters["referrer"]["id"])) {
             $query->where('acceptances.referrer_id', $filters["referrer"]["id"]); // Qualify column name
+        }
+        if (!empty($filters['project_id'])) {
+            $query->where('acceptances.project_id', $filters['project_id']);
         }
         if (isset($filters[self::FILTER_PATIENT_ID])) {
             $query->where('acceptances.patient_id', $filters[self::FILTER_PATIENT_ID]); // Qualify column name

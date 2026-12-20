@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domains\Billing\Requests;
 
 use App\Domains\Billing\Models\Invoice;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreInvoiceRequest extends FormRequest
 {
@@ -25,10 +28,19 @@ class StoreInvoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "acceptance_id" => "required|exists:acceptances,id",
+            // A project's acceptances are invoiced from the project page, never one by one.
+            "acceptance_id" => ["required", Rule::exists("acceptances", "id")->whereNull("project_id")],
             "owner_id"      => "required",
-            "owner_type"    => "required",
+            "owner_type"    => ["required", Rule::in(["patient", "referrer"])],
             "discount"      => "nullable|numeric|min:0",
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            "acceptance_id.exists" => "This acceptance is in a project. Generate its invoice from the project page.",
         ];
     }
 }

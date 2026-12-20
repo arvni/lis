@@ -2,6 +2,7 @@
 
 namespace App\Domains\Referrer\Services;
 
+use App\Domains\Referrer\Adapters\BillingAdapter;
 use App\Domains\Referrer\DTOs\ReferrerDTO;
 use App\Domains\Referrer\Models\Referrer;
 use App\Domains\Referrer\Repositories\ReferrerRepository;
@@ -10,7 +11,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class ReferrerService
 {
-    public function __construct(protected ReferrerRepository $referrerRepository)
+    public function __construct(
+        protected ReferrerRepository $referrerRepository,
+        protected BillingAdapter $billingAdapter,
+    )
     {
     }
 
@@ -27,8 +31,8 @@ class ReferrerService
     public function getReferrerDetails(Referrer $referrer): array
     {
         $referrer->load([
-            "invoices" => function ($query) {
-                $query->latest()->limit(5);
+            "projects" => function ($query) {
+                $query->withCount("acceptances")->latest()->limit(5);
             },
             "payments" => function ($query) {
                 $query->latest()->limit(5);
@@ -46,6 +50,7 @@ class ReferrerService
                 $query->with("sampleType")->latest()->limit(5);
             },
         ]);
+        $referrer->setRelation("invoices", $this->billingAdapter->latestInvoices($referrer->id, 5));
         return [
             "referrer" => $referrer,
             "referrerOrders" => $referrer->referrerOrders,
@@ -66,10 +71,10 @@ class ReferrerService
      */
     public function deleteReferrer(Referrer $referrer): void
     {
-        if (!$referrer->acceptances()->exists() && !$referrer->referrerOrders()->exists()) {
+        if (!$referrer->acceptances()->exists() && !$referrer->referrerOrders()->exists() && !$referrer->projects()->exists()) {
             $this->referrerRepository->deleteReferrer($referrer);
         } else {
-            throw new Exception("Referrer has associated acceptances or Orders.");
+            throw new Exception("Referrer has associated acceptances, Orders or Projects.");
         }
     }
 

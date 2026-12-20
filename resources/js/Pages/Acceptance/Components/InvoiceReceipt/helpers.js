@@ -11,17 +11,23 @@ export const formatDate = (dateString) => {
 const sumPrice = (items, field) =>
     items?.reduce((sum, item) => sum + parseFloat(item[field] || 0), 0) || 0;
 
+export const isBilledOnProject = (acceptance) =>
+    Boolean(acceptance?.project_id) || acceptance?.invoice?.owner_type === 'project';
+
 // Subtotal / discount / payment / balance-due for a receipt.
 export const computeTotals = (acceptance) => {
     const items = acceptance?.acceptanceItems;
     const subtotal = sumPrice(items?.panels, 'price') + sumPrice(items?.tests, 'price');
     const totalDiscount = sumPrice(items?.tests, 'discount') + sumPrice(items?.panels, 'discount');
-    const totalPayment = sumPrice(acceptance?.invoice?.payments, 'price');
+    // Payments on a project's invoice cover other acceptances too, so none can be shown here.
+    const billedOnProject = isBilledOnProject(acceptance);
+    const totalPayment = billedOnProject ? 0 : sumPrice(acceptance?.invoice?.payments, 'price');
 
     return {
         subtotal,
         totalDiscount,
         totalPayment,
+        billedOnProject,
         finalTotal: subtotal - totalPayment - totalDiscount,
     };
 };

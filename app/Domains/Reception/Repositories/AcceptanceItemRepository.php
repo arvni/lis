@@ -23,7 +23,7 @@ class AcceptanceItemRepository
 
     /**
      * Unreported items of the given tests that are still on the TAT clock: the acceptance is
-     * neither finished nor waiting for pooling, the item expects a report and its method has a TAT.
+     * neither in a project, finished nor waiting for pooling, the item expects a report and its method has a TAT.
      *
      * @param  list<int>  $testIds
      * @return Collection<int, AcceptanceItem>
@@ -37,6 +37,7 @@ class AcceptanceItemRepository
             ->whereHas("test", fn($q) => $q->where("tests.type", "!=", TestType::SERVICE->value))
             ->whereHas("method", fn($q) => $q->where("methods.turnaround_time", ">", 0))
             ->whereHas("acceptance", fn($q) => $q
+                ->whereNull("project_id")
                 ->where("waiting_for_pooling", false)
                 ->whereNotIn("status", [AcceptanceStatus::REPORTED->value, AcceptanceStatus::CANCELLED->value]))
             ->with([
@@ -69,6 +70,7 @@ class AcceptanceItemRepository
         ])
             ->withAggregate("method", "name")
             ->withAggregate("method", "turnaround_time")
+            ->withAggregate("acceptance", "project_id")
             ->withAggregate("test", "tests.name")
             ->withAggregate("patient", "fullName")
             ->withAggregate("patient", "dateOfBirth")

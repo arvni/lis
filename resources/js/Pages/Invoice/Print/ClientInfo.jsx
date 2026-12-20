@@ -12,13 +12,17 @@ const ClientInfo = ({ invoice, address }) => (
                             <TableRow>
                                 <TableCell colSpan={2}>
                                     <strong>Client: </strong>
-                                    {invoice?.owner?.billingInfo?.name ?? invoice.owner.fullName}
+                                    {invoice?.owner?.billingInfo?.name ??
+                                        invoice.owner?.referrer?.fullName ??
+                                        invoice.owner.fullName}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
                                 <TableCell colSpan={2}>
                                     <strong>Place of Supply: </strong>
-                                    {invoice?.acceptance?.out_patient ? 'Out Patient' : 'In Bion'}
+                                    {(invoice?.out_patient ?? invoice?.acceptance?.out_patient)
+                                        ? 'Out Patient'
+                                        : 'In Bion'}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
@@ -46,18 +50,22 @@ const ClientInfo = ({ invoice, address }) => (
                                 (l) => l && (l.label || l.value),
                             );
                             const hasCustomSubject =
-                                Boolean(subject?.title) || populatedLines.length > 0;
+                                invoice.owner_type === 'project' ||
+                                Boolean(subject?.title) ||
+                                populatedLines.length > 0;
                             return hasCustomSubject;
                         })() ? (
                             <Table sx={{ '& td': { paddingY: '5px', border: 'none' } }}>
-                                {invoice.subject.title && (
+                                {(invoice.subject?.title || invoice.owner_type === 'project') && (
                                     <TableRow>
                                         <TableCell colSpan={2}>
-                                            <strong>{invoice.subject.title}</strong>
+                                            <strong>
+                                                {invoice.subject?.title || invoice.owner.name}
+                                            </strong>
                                         </TableCell>
                                     </TableRow>
                                 )}
-                                {(invoice.subject.lines || [])
+                                {(invoice.subject?.lines || [])
                                     .filter((l) => l && (l.label || l.value))
                                     .map((line, idx) => (
                                         <TableRow key={idx}>
@@ -67,6 +75,22 @@ const ClientInfo = ({ invoice, address }) => (
                                             </TableCell>
                                         </TableRow>
                                     ))}
+                                {invoice.owner_type === 'project' && invoice.owner.reference_no && (
+                                    <TableRow>
+                                        <TableCell colSpan={2}>
+                                            <strong>Reference No.: </strong>
+                                            {invoice.owner.reference_no}
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                                {invoice.owner_type === 'project' && (
+                                    <TableRow>
+                                        <TableCell colSpan={2}>
+                                            <strong>Number of Patients: </strong>
+                                            {invoice.patients_count}
+                                        </TableCell>
+                                    </TableRow>
+                                )}
                             </Table>
                         ) : (
                             <Table sx={{ '& td': { paddingY: '5px', border: 'none' } }}>

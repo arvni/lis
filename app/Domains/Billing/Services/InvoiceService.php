@@ -5,6 +5,7 @@ namespace App\Domains\Billing\Services;
 use Illuminate\Database\Eloquent\Collection;
 
 
+use App\Domains\Billing\Adapters\ReceptionAdapter;
 use App\Domains\Billing\DTOs\InvoiceDTO;
 use App\Domains\Billing\Enums\InvoiceStatus;
 use App\Domains\Billing\Enums\PaymentMethod;
@@ -20,6 +21,7 @@ readonly class InvoiceService
     public function __construct(
         private InvoiceRepository $invoiceRepository,
         private InvoiceComposer $invoiceComposer,
+        private ReceptionAdapter $receptionAdapter,
     )
     {
     }
@@ -59,7 +61,7 @@ readonly class InvoiceService
             ->loadSum("invoiceItems", "price");
 
         $invoice->invoiceNo = $this->invoiceRepository->getInvoiceNo($invoice);
-        $invoice->has_different_owner = $invoice->owner_type === "referrer";
+        $invoice->has_different_owner = in_array($invoice->owner_type, ["referrer", "project"], true);
 
         $output = $invoice->toArray();
         $output["acceptance_items"] = $invoice->invoiceItems
@@ -104,7 +106,10 @@ readonly class InvoiceService
 
     public function updateInvoice(Invoice $invoice, InvoiceDTO $invoiceDTO): Invoice
     {
-        return $this->invoiceRepository->updateInvoice($invoice, $invoiceDTO->toArray());
+        $invoice = $this->invoiceRepository->updateInvoice($invoice, $invoiceDTO->toArray());
+        $this->releaseProjectAcceptancesIfCancelled($invoice);
+
+        return $invoice;
     }
 
     public function findInvoiceById(int|string $id): ?Invoice
@@ -124,10 +129,34 @@ readonly class InvoiceService
     public function cancelInvoice(Invoice $invoice): void
     {
         $this->invoiceRepository->updateInvoice($invoice, ["status" => InvoiceStatus::CANCELED]);
+        $this->releaseProjectAcceptancesIfCancelled($invoice);
+    }
+
+    /**
+     * The acceptances of a cancelled project invoice go back to the project as not invoiced, so
+     * finance can put them on another one. The invoice keeps its lines as a record.
+     */
+    private function releaseProjectAcceptancesIfCancelled(Invoice $invoice): void
+    {
+        if ($invoice->isProjectOwned() && $this->isCancelled($invoice)) {
+            $this->receptionAdapter->releaseFromInvoice($invoice->id);
+            $invoice->unsetRelation("acceptances")->unsetRelation("acceptance");
+        }
+    }
+
+    /** invoices.status reads back as a plain string, but is the enum right after it was set. */
+    private function isCancelled(Invoice $invoice): bool
+    {
+        return in_array($invoice->status, [InvoiceStatus::CANCELED, InvoiceStatus::CANCELED->value], true);
     }
 
     public function updateStatus(Invoice $invoice): void
     {
+        // A cancelled project invoice has let its acceptances go, so it can't come back to life.
+        if ($invoice->isProjectOwned() && $this->isCancelled($invoice)) {
+            return;
+        }
+
         if ($invoice->isPaid()) {
             $paidByCredit = $invoice->payments()->where("paymentMethod", PaymentMethod::CREDIT)->count() > 0;
             $this->invoiceRepository->updateInvoice($invoice, ["status" => $paidByCredit ? InvoiceStatus::CREDIT_PAID : InvoiceStatus::PAID]);

@@ -31,7 +31,15 @@ const useAcceptanceFormState = (initialData) => {
                 ...prev,
                 referred: false,
                 referrer: '',
+                project: null,
                 howReport: { who: '', way: 'print' },
+            }));
+        } else if (field === 'referrer') {
+            // A project belongs to one referrer, so another referrer can't keep it.
+            setData((prev) => ({
+                ...prev,
+                referrer: value,
+                project: value?.id && value.id === prev?.referrer?.id ? prev.project : null,
             }));
         } else {
             setData((prev) => ({ ...prev, [field]: value }));

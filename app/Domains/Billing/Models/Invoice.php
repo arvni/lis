@@ -136,6 +136,18 @@ class Invoice extends Model
         return $this->belongsTo(Statement::class);
     }
 
+    /** A project's invoice: it covers several acceptances, where any other invoice covers one. */
+    public function isProjectOwned(): bool
+    {
+        return $this->owner_type === 'project';
+    }
+
+    /** The project this invoice belongs to, or null for any other invoice. */
+    public function project(): ?Project
+    {
+        return $this->owner instanceof Project ? $this->owner : null;
+    }
+
     public function totalAmount(): float
     {
         return (float) $this->invoiceItems()->sum(DB::raw('price - discount'));

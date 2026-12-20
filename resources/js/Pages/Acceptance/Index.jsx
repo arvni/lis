@@ -98,9 +98,14 @@ const Index = () => {
     const handleCancel = useCallback(() => {
         post(route('acceptances.cancel', data?.id), {
             onSuccess: handleCloseCancelForm,
-            onError: handleCloseCancelForm,
+            onError: (errors) => {
+                handleCloseCancelForm();
+                Object.values(errors).forEach((message) =>
+                    enqueueSnackbar(message, { variant: 'error' }),
+                );
+            },
         });
-    }, [post, data?.id, handleCloseCancelForm]);
+    }, [post, data?.id, handleCloseCancelForm, enqueueSnackbar]);
 
     const pageReload = useCallback((page, filters, sort, pageSize) => {
         router.visit(route('acceptances.index'), {

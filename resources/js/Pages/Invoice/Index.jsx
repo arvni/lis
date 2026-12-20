@@ -3,6 +3,7 @@ import Filter from './Components/Filter';
 import TableLayout from '@/Layouts/TableLayout';
 import { Stack, IconButton, Box, Paper, Typography, Tooltip, Chip } from '@mui/material';
 import {
+    AccountTree,
     RemoveRedEye,
     ReceiptLong,
     Edit as EditIcon,
@@ -66,7 +67,8 @@ const InvoiceIndex = () => {
             width: 200,
             sortable: false,
             display: 'flex',
-            renderCell: ({ value }) => value?.fullName || '—',
+            renderCell: ({ row, value }) =>
+                (row.owner_type === 'project' ? value?.name : value?.fullName) || '—',
         },
         {
             field: 'name',
@@ -75,7 +77,8 @@ const InvoiceIndex = () => {
             width: 200,
             sortable: false,
             display: 'flex',
-            renderCell: ({ row }) => row?.patient?.fullName || '—',
+            renderCell: ({ row }) =>
+                row.owner_type === 'project' ? 'Several (project)' : row?.patient?.fullName || '—',
         },
         {
             field: 'invoice_items_sum_price',
@@ -177,7 +180,20 @@ const InvoiceIndex = () => {
                             </Tooltip>
                         )}
 
-                        {Boolean(row?.acceptance?.id) && (
+                        {row.owner_type === 'project' && (
+                            <Tooltip title="View Project">
+                                <IconButton
+                                    component={Link}
+                                    href={route('projects.show', row.owner_id)}
+                                    size="small"
+                                    color="secondary"
+                                >
+                                    <AccountTree />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+
+                        {row.owner_type !== 'project' && Boolean(row?.acceptance?.id) && (
                             <Tooltip title="View Acceptance">
                                 <IconButton
                                     component={Link}

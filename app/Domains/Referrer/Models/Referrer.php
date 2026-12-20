@@ -4,6 +4,7 @@ namespace App\Domains\Referrer\Models;
 
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\Project;
 use App\Domains\Laboratory\Models\Method;
 use App\Domains\Laboratory\Models\Offer;
 use App\Domains\Reception\Models\Acceptance;
@@ -89,6 +90,12 @@ class Referrer extends Model
         return $this->morphMany(Invoice::class, 'owner');
     }
 
+
+    /** @return HasMany<Project, $this> */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
 
     /** @return MorphMany<Payment, $this> */
     public function payments(): MorphMany

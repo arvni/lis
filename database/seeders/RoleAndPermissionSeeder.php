@@ -130,6 +130,13 @@ class RoleAndPermissionSeeder extends Seeder
                     'Delete Statement',
                     'List Statements',
                 ],
+                'Projects' => [
+                    'View Project',
+                    'Create Project',
+                    'Edit Project',
+                    'Delete Project',
+                    'List Projects',
+                ],
                 'Discount Partners' => [
                     'View Discount Partner',
                     'Create Discount Partner',

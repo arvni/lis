@@ -25,7 +25,7 @@ class ReferrerServiceTest extends TestCase
         parent::setUp();
         $this->actingAs(User::factory()->create());
         $this->repo = Mockery::mock(ReferrerRepository::class);
-        $this->service = new ReferrerService($this->repo);
+        $this->service = new ReferrerService($this->repo, app(\App\Domains\Referrer\Adapters\BillingAdapter::class));
     }
 
     private function dto(array $data = ['fullName' => 'Dr Ref']): ReferrerDTO
@@ -43,6 +43,9 @@ class ReferrerServiceTest extends TestCase
         $ordersRel->shouldReceive('exists')->andReturn($orders);
         $referrer = Mockery::mock(Referrer::class)->makePartial();
         $referrer->shouldReceive('acceptances')->andReturn($accRel);
+        $projectsRel = Mockery::mock(\Illuminate\Database\Eloquent\Relations\HasMany::class);
+        $projectsRel->shouldReceive('exists')->andReturn(false);
+        $referrer->shouldReceive('projects')->andReturn($projectsRel);
         $referrer->shouldReceive('referrerOrders')->andReturn($ordersRel);
         return $referrer;
     }

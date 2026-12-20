@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 
 namespace App\Domains\Billing\Events;
 
@@ -11,17 +13,14 @@ class InvoiceAcceptanceUpdateEvent
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public int $acceptanceId;
-    public int $invoiceId;
-
-
     /**
-     * Create a new event instance.
+     * @param  bool  $recompose  build the invoice lines right away; false when several acceptances
+     *                           are attached one after another and the caller builds them once
      */
-    public function __construct(int $acceptanceId, int $invoiceId)
-    {
-        $this->acceptanceId = $acceptanceId;
-        $this->invoiceId = $invoiceId;
+    public function __construct(
+        public int $acceptanceId,
+        public int $invoiceId,
+        public bool $recompose = true,
+    ) {
     }
-
 }

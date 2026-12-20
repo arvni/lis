@@ -22,6 +22,10 @@ class AcceptanceInvoiceListener
         }
         $this->acceptanceService->updateAcceptanceInvoice($acceptance, $event->invoiceId);
 
+        if (! ($event->recompose ?? true)) {
+            return;
+        }
+
         $invoice = $this->billingAdapter->findInvoiceById($event->invoiceId);
         if ($invoice) {
             $this->billingAdapter->recomposeInvoice($invoice);

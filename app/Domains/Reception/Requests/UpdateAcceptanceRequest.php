@@ -76,6 +76,10 @@ class UpdateAcceptanceRequest extends FormRequest
                     'exists:referrers,id'
                 ];
                 $rules['referenceCode'] = 'nullable|string|max:255';
+
+                // Project Information
+                $rules['project'] = 'nullable|array';
+                $rules['project.id'] = 'required_with:project|integer|exists:projects,id';
                 break;
 
             case 3: // Tests Selection

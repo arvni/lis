@@ -282,7 +282,11 @@ const Show = ({
             </Box>
 
             {/* Header with status and basic info */}
-            <SummaryCards totals={totals} showFinancials={canViewFinancials} />
+            <SummaryCards
+                totals={totals}
+                showFinancials={canViewFinancials}
+                billedOnProject={Boolean(related.project)}
+            />
             <QuickActions
                 acceptance={acceptance}
                 canEdit={canEdit}
@@ -290,6 +294,7 @@ const Show = ({
                 canViewFinancials={canViewFinancials}
                 invoiceId={related.invoiceId}
                 referrerOrders={related.referrerOrders}
+                project={related.project}
             />
 
             <Divider sx={{ my: 4 }} />
@@ -377,6 +382,7 @@ const Show = ({
                         minAllowablePayment={minAllowablePayment}
                         canCreatePayment={canCreatePayment}
                         defaultExpanded={expanded.payment}
+                        project={related.project}
                     />
                 </Box>
             )}

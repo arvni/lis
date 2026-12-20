@@ -228,6 +228,12 @@ const routes = (sections = []) => {
                     permission: 'Billing.Invoices.List Invoices',
                 },
                 {
+                    title: 'Projects',
+                    icon: <AccountTreeIcon />,
+                    route: 'projects.index',
+                    permission: 'Billing.Projects.List Projects',
+                },
+                {
                     title: 'Payments',
                     icon: <Payments />,
                     route: 'payments.index',

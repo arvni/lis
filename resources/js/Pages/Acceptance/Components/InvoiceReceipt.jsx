@@ -13,7 +13,8 @@ import TotalsTable from './InvoiceReceipt/TotalsTable';
 const OptimizedInvoiceReceipt = ({ acceptance, onPrint, showLogo }) => {
     const printRef = useRef(null);
 
-    const { subtotal, totalDiscount, totalPayment, finalTotal } = computeTotals(acceptance);
+    const { subtotal, totalDiscount, totalPayment, finalTotal, billedOnProject } =
+        computeTotals(acceptance);
     const reportDays = computeReportDays(acceptance);
 
     // Print functionality
@@ -37,13 +38,14 @@ const OptimizedInvoiceReceipt = ({ acceptance, onPrint, showLogo }) => {
 
                     <TestDetailsTable acceptance={acceptance} />
 
-                    <PaymentDetailsTable acceptance={acceptance} />
+                    {!billedOnProject && <PaymentDetailsTable acceptance={acceptance} />}
 
                     <TotalsTable
                         subtotal={subtotal}
                         totalDiscount={totalDiscount}
                         totalPayment={totalPayment}
                         finalTotal={finalTotal}
+                        billedOnProject={billedOnProject}
                     />
 
                     <Box

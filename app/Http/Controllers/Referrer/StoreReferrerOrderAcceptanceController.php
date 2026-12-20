@@ -63,6 +63,7 @@ class StoreReferrerOrderAcceptanceController extends Controller
             $validated["outPatient"] ?? true,
             null,
             (bool) $referrerOrder->pooling,
+            projectId: isset($validated["project"]["id"]) ? (int) $validated["project"]["id"] : null,
         );
         $acceptance = $this->acceptanceService->storeAcceptance($acceptanceDto);
         $this->referrerOrderService->linkToAcceptance($referrerOrder, $acceptance);

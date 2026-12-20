@@ -5,6 +5,7 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Autocomplete from '@mui/material/Autocomplete';
 import SelectSearch from '@/Components/SelectSearch';
+import ProjectSelect from './ProjectSelect';
 import { Box, Typography, Tooltip, CircularProgress } from '@mui/material';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlined';
 import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
@@ -32,7 +33,7 @@ const ReferredToggle = ({ value, onChange }) => (
     </Box>
 );
 
-const ReferrerOptions = ({ referrer, referenceCode, onChange, errors }) => (
+const ReferrerOptions = ({ referrer, project, referenceCode, onChange, errors }) => (
     <Box sx={{ bgcolor: 'secondary.50', p: 2, borderRadius: 2, mb: 4 }}>
         <Typography variant="subtitle1" fontWeight="medium" sx={{ mb: 2 }}>
             Referral Information
@@ -72,6 +73,17 @@ const ReferrerOptions = ({ referrer, referenceCode, onChange, errors }) => (
                     variant="outlined"
                 />
             </Grid>
+
+            {referrer?.id && (
+                <Grid size={{ xs: 12, md: 6 }}>
+                    <ProjectSelect
+                        referrerId={referrer.id}
+                        value={project}
+                        onChange={(value) => onChange('project', value)}
+                        error={errors?.project || errors?.['project.id']}
+                    />
+                </Grid>
+            )}
         </Grid>
     </Box>
 );
@@ -270,6 +282,7 @@ const DoctorReferralSection = ({ data, doctor, errors, onChange, onDoctorChange 
             {data.referred && (
                 <ReferrerOptions
                     referrer={data.referrer}
+                    project={data.project}
                     referenceCode={data?.referenceCode || ''}
                     onChange={onChange}
                     errors={errors}

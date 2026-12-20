@@ -26,6 +26,8 @@ class StoreReferrerOrderAcceptanceRequest extends FormRequest
         $rules = [];
         $rules['referenceCode'] = 'nullable|string|max:255';
         $rules['existing_acceptance_id'] = 'nullable|exists:acceptances,id';
+        $rules['project'] = 'nullable|array';
+        $rules['project.id'] = 'required_with:project|integer|exists:projects,id';
         // Panel validations
         $rules['acceptanceItems'] = 'required|array';
         $rules['acceptanceItems.tests'] = 'nullable|array';

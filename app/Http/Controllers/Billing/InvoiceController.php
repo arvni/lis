@@ -11,9 +11,11 @@ use App\Domains\Billing\Requests\UpdateInvoiceRequest;
 use App\Domains\Billing\Services\InvoiceItemSyncService;
 use App\Domains\Billing\Services\InvoiceService;
 use App\Domains\Billing\Services\PaymentService;
+use App\Domains\Billing\Services\ProjectInvoiceService;
 use App\Http\Controllers\Controller;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,6 +26,7 @@ class InvoiceController extends Controller
         private readonly InvoiceService $invoiceService,
         private readonly PaymentService $paymentService,
         private readonly InvoiceItemSyncService $invoiceItemSync,
+        private readonly ProjectInvoiceService $projectInvoiceService,
     )
     {
         $this->middleware("indexProvider")->only("index");
@@ -75,10 +78,29 @@ class InvoiceController extends Controller
         $this->authorize("view", $invoice);
         $output=$this->invoiceService->loadForShow($invoice);
         return Inertia::render("Invoice/Print", [
-            "invoice" => $output,
+            "invoice" => $invoice->isProjectOwned() ? $this->forProjectPrint($invoice, $output) : $output,
         ]);
     }
 
+
+    /**
+     * A project's invoice prints totals only: merged lines and a patient count, and nothing about
+     * the patients themselves reaches the page.
+     *
+     * @param  array<string, mixed>  $output
+     * @return array<string, mixed>
+     */
+    private function forProjectPrint(Invoice $invoice, array $output): array
+    {
+        $print = $this->projectInvoiceService->printData($invoice);
+
+        return [
+            ...Arr::except($output, ["acceptance", "acceptances", "invoice_items"]),
+            "acceptance_items" => $print["lines"],
+            "patients_count" => $print["patients_count"],
+            "out_patient" => $print["out_patient"],
+        ];
+    }
 
     /**
      * Update the specified resource in storage.

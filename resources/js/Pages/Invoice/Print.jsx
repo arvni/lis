@@ -5,6 +5,7 @@ import CompanyHeader from './Print/CompanyHeader';
 import ClientInfo from './Print/ClientInfo';
 import ItemsTable from './Print/ItemsTable';
 import PaymentSummary from './Print/PaymentSummary';
+import ProjectPaymentSummary from './Print/ProjectPaymentSummary';
 
 const Print = ({ invoice }) => {
     const address = [
@@ -42,7 +43,11 @@ const Print = ({ invoice }) => {
                 />
                 <ClientInfo invoice={invoice} address={address} />
                 <ItemsTable invoice={invoice} />
-                <PaymentSummary invoice={invoice} advPayment={advPayment} />
+                {invoice.owner_type === 'project' ? (
+                    <ProjectPaymentSummary invoice={invoice} />
+                ) : (
+                    <PaymentSummary invoice={invoice} advPayment={advPayment} />
+                )}
             </Table>
             {invoice.status === 'Canceled' ? (
                 <Box

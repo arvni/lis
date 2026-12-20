@@ -12,6 +12,8 @@ use App\Domains\Billing\Services\DiscountCardResolver;
 use App\Domains\Billing\Services\InvoiceComposer;
 use App\Domains\Billing\Services\InvoiceService;
 use App\Domains\Billing\Services\PaymentService;
+use App\Domains\Billing\Services\ProjectInvoiceService;
+use App\Domains\Billing\Services\ProjectService;
 
 class BillingAdapter
 {
@@ -22,7 +24,24 @@ class BillingAdapter
         private DiscountCardResolver $cardResolver,
         private CardDiscountSyncService $cardDiscountSyncService,
         private PaymentService $paymentService,
+        private ProjectService $projectService,
+        private ProjectInvoiceService $projectInvoiceService,
     ) {}
+
+    /** Put the acceptance in a project, move it to another one, or (null) take it out. */
+    public function changeAcceptanceProject(Acceptance $acceptance, ?int $projectId): void
+    {
+        $this->projectService->changeAcceptanceProject($acceptance, $projectId);
+    }
+
+    /**
+     * Refuse when the acceptance is on a project invoice it can no longer be taken off (paid, on a
+     * statement, or with payments above what would be left).
+     */
+    public function assertCanLeaveProjectInvoice(Acceptance $acceptance): void
+    {
+        $this->projectInvoiceService->assertCanLeave($acceptance);
+    }
 
     public function getInvoiceNo(Invoice $invoice): string
     {
