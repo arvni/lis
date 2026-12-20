@@ -47,7 +47,7 @@ const SectionBreakdown = ({ summary }) => {
                                     ·
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
-                                    avg {s.avg_elapsed}d elapsed
+                                    avg {s.avg_elapsed} working days
                                 </Typography>
                                 {s.breached > 0 && (
                                     <>

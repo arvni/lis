@@ -204,6 +204,7 @@ class RoleAndPermissionSeeder extends Seeder
                 ],
                 'TAT' => [
                     'View Dashboard',
+                    'Manage Working Days',
                 ],
             ],
             'Advance Settings' => [

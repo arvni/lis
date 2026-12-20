@@ -658,6 +658,7 @@ class AcceptanceServiceTest extends TestCase
 
         $acceptance->refresh();
         $this->assertFalse((bool) $acceptance->waiting_for_pooling);
+        $this->assertNotNull($acceptance->pooling_ended_at, 'TAT starts when pooling ends');
         $this->assertSame(AcceptanceStatus::WAITING_FOR_ENTERING, $acceptance->status);
     }
 

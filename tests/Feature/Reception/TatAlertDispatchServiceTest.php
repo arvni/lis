@@ -15,6 +15,7 @@ use App\Domains\Reception\Models\AcceptanceItem;
 use App\Domains\Reception\Models\Patient;
 use App\Domains\Reception\Models\Report;
 use App\Domains\Reception\Models\TatAlertRule;
+use App\Domains\Reception\Models\WorkingDayException;
 use App\Domains\Reception\Notifications\TatDeadlineApproaching;
 use App\Domains\Reception\Services\TatAlertDispatchService;
 use App\Domains\User\Models\Role;
@@ -40,6 +41,7 @@ class TatAlertDispatchServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        WorkingDayException::query()->delete(); // holidays added by migration
         $this->actingAs(User::factory()->create());
         $this->travelTo(Carbon::parse(self::NOW));
         Notification::fake();

@@ -67,7 +67,7 @@ class TatAlertDispatchService
     }
 
     /**
-     * TAT runs in working days from the moment the item was added, as on the TAT dashboard.
+     * TAT runs in working days from the moment the item was added (or pooling ended), as on the TAT dashboard.
      *
      * @param  iterable<int, AcceptanceItem>  $items
      * @return list<TatAlertDTO>
@@ -77,7 +77,7 @@ class TatAlertDispatchService
         return Collection::make($items)
             ->map(function (AcceptanceItem $item) use ($now) {
                 $tat = (int) ($item->method->turnaround_time ?? 0);
-                $start = Carbon::parse($item->created_at);
+                $start = $this->tatService->clockStart($item->created_at, $item->acceptance->pooling_ended_at);
 
                 return [
                     'item' => $item,

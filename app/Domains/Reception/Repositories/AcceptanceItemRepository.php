@@ -40,7 +40,7 @@ class AcceptanceItemRepository
                 ->where("waiting_for_pooling", false)
                 ->whereNotIn("status", [AcceptanceStatus::REPORTED->value, AcceptanceStatus::CANCELLED->value]))
             ->with([
-                "acceptance" => fn($q) => $q->select("id", "referenceCode", "patient_id"),
+                "acceptance" => fn($q) => $q->select("id", "referenceCode", "patient_id", "pooling_ended_at"),
                 "acceptance.patient" => fn($q) => $q->select("id", "fullName"),
                 "test" => fn($q) => $q->select("tests.id", "tests.name"),
                 "method" => fn($q) => $q->select("methods.id", "methods.turnaround_time"),
