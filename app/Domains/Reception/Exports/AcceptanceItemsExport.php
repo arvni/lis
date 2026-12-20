@@ -267,11 +267,12 @@ class AcceptanceItemsExport implements
     /**
      * Computes the estimated report date by adding turnaround_time working days
      * (skipping Friday and Saturday) to the acceptance item's created_at date.
+     * Empty for an acceptance in a project, which doesn't follow TAT.
      */
     private function formatEstimatedReportDate(AcceptanceItemExportRow $row): string
     {
         $turnaroundTime = $row->methodTurnaroundTime ?? null;
-        if (!$turnaroundTime || !$row->createdAt) {
+        if (!$turnaroundTime || !$row->createdAt || ($row->acceptance->project_id ?? null)) {
             return '';
         }
 

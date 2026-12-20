@@ -5,14 +5,77 @@ namespace App\Domains\Billing\Adapters;
 use App\Domains\Reception\Models\Acceptance;
 use App\Domains\Reception\Models\AcceptanceItem;
 use App\Domains\Reception\Repositories\AcceptanceItemRepository;
+use App\Domains\Reception\Repositories\ProjectAcceptanceRepository;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
 
 /**
  * Adapter that translates between Billing and Reception domains.
  */
 class ReceptionAdapter
 {
-    public function __construct(private AcceptanceItemRepository $acceptanceItemRepository) {}
+    public function __construct(
+        private AcceptanceItemRepository $acceptanceItemRepository,
+        private ProjectAcceptanceRepository $projectAcceptanceRepository,
+    ) {}
+
+    /** @return Collection<int, Acceptance> */
+    public function projectAcceptances(int $projectId, bool $forDisplay = false): Collection
+    {
+        return $this->projectAcceptanceRepository->forProject($projectId, $forDisplay);
+    }
+
+    public function projectHasAcceptances(int $projectId): bool
+    {
+        return $this->projectAcceptanceRepository->projectHasAny($projectId);
+    }
+
+    /** @return LengthAwarePaginator<int, Acceptance> */
+    public function acceptancesWithoutProject(int $referrerId, ?string $search, int $perPage): LengthAwarePaginator
+    {
+        return $this->projectAcceptanceRepository->withoutProject($referrerId, $search, $perPage);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, Acceptance>
+     */
+    public function lockAcceptances(array $ids): Collection
+    {
+        return $this->projectAcceptanceRepository->lock($ids);
+    }
+
+    /** @param  BaseCollection<int, Acceptance>  $acceptances */
+    public function setProject(BaseCollection $acceptances, ?int $projectId): void
+    {
+        $this->projectAcceptanceRepository->setProject($acceptances, $projectId);
+    }
+
+    public function releaseAllFromProject(int $projectId): void
+    {
+        $this->projectAcceptanceRepository->releaseProject($projectId);
+    }
+
+    /** Take one acceptance, or all of them, off an invoice. */
+    public function releaseFromInvoice(int $invoiceId, ?int $acceptanceId = null): void
+    {
+        $this->projectAcceptanceRepository->releaseInvoice($invoiceId, $acceptanceId);
+    }
+
+    public function invoiceHasOtherActiveAcceptances(int $invoiceId, int $acceptanceId): bool
+    {
+        return $this->projectAcceptanceRepository->invoiceHasOthers($invoiceId, $acceptanceId);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, Acceptance>
+     */
+    public function acceptancesForPrint(array $ids): Collection
+    {
+        return $this->projectAcceptanceRepository->findWithTrashed($ids);
+    }
 
     /**
      * Non-service acceptance items in the date range, eager-loaded for the daily cash report.

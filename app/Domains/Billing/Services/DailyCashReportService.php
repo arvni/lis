@@ -71,17 +71,31 @@ class DailyCashReportService
                 'invoice.acceptance.acceptanceItems.patients',
                 'invoice.acceptance.patient',
                 'invoice.acceptance.referrer',
+                'invoice.acceptance.invoice',
                 'invoice.acceptance.payments',
+                'invoice.owner',
             )
             ->get();
 
+        $projectInvoices = [];
         foreach ($payments as $payment) {
-            $acceptance = $payment->invoice?->acceptance;
+            $invoice = $payment->invoice;
+            if ($invoice?->isProjectOwned()) {
+                $projectInvoices[$invoice->id] = $invoice;
+
+                continue;
+            }
+
+            $acceptance = $invoice?->acceptance;
             if (!$acceptance || in_array($acceptance->id, $processedIds)) {
                 continue;
             }
             $processedIds[] = $acceptance->id;
             $data[] = $this->buildRow($acceptance, $dateRange);
+        }
+
+        foreach ($projectInvoices as $invoice) {
+            $data[] = $this->buildProjectRow($invoice, $payments->where('invoice_id', $invoice->id));
         }
     }
 
@@ -114,14 +128,52 @@ class DailyCashReportService
         $total = (float) $items->sum('price');
         $totalDiscount = (float) $items->sum('discount');
 
-        // Credit is a promise to pay, never cash in the drawer.
-        $nonCredit = $acceptance->payments->where('paymentMethod', '!=', PaymentMethod::CREDIT);
-        $paidOnDate = $this->paymentsWithin($nonCredit, $dateRange);
+        // Credit is a promise to pay, never cash in the drawer. Money on a project's invoice pays for
+        // all its acceptances at once, so it has a row of its own instead of one on each of them.
+        $nonCredit = $acceptance->invoice?->isProjectOwned()
+            ? collect()
+            : $acceptance->payments->where('paymentMethod', '!=', PaymentMethod::CREDIT);
+
+        return $this->row(
+            $this->extractTestNames($items),
+            $this->extractPatientNames($items, $acceptance),
+            $total,
+            $totalDiscount,
+            $this->paymentsWithin($nonCredit, $dateRange),
+            $acceptance->referrer->fullName ?? '',
+        );
+    }
+
+    /**
+     * The money taken that day on a project's invoice. The tests are on their acceptances' rows.
+     *
+     * @param  Collection<int, Payment>  $payments
+     * @return array<string, mixed>
+     */
+    private function buildProjectRow(Invoice $invoice, Collection $payments): array
+    {
+        $project = $invoice->project();
+
+        return $this->row('', 'Project: '.$project?->name, 0.0, 0.0, $payments, $project->referrer->fullName ?? '');
+    }
+
+    /**
+     * @param  Collection<int, Payment>  $paidOnDate
+     * @return array<string, mixed>
+     */
+    private function row(
+        string $testNames,
+        string $patientNames,
+        float $total,
+        float $totalDiscount,
+        Collection $paidOnDate,
+        string $referrer,
+    ): array {
         $paidToday = (float) $paidOnDate->sum('price');
 
         return [
-            'test_name'      => $this->extractTestNames($items),
-            'patient_name'   => $this->extractPatientNames($items, $acceptance),
+            'test_name'      => $testNames,
+            'patient_name'   => $patientNames,
             'test_price'     => $total,
             'payment_method' => $paidOnDate->map(fn(Payment $p) => $p->paymentMethod->name)->unique()->join(', '),
             'discount'       => $totalDiscount,
@@ -137,7 +189,7 @@ class DailyCashReportService
                 ->filter()
                 ->unique()
                 ->implode(', '),
-            'referrer'       => $acceptance->referrer->fullName ?? '',
+            'referrer'       => $referrer,
         ];
     }
 

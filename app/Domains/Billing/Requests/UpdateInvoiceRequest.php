@@ -22,12 +22,20 @@ class UpdateInvoiceRequest extends FormRequest
      */
     public function rules(): array
     {
-        $invoiceId = $this->routeInvoiceModel()->id;
+        $invoice = $this->routeInvoiceModel();
+        $invoiceId = $invoice->id;
+        $ofProject = $invoice->isProjectOwned();
 
         return [
-            "owner_id"   => "required",
-            "owner_type" => "required",
-            "status"     => ["required", Rule::enum(InvoiceStatus::class)],
+            // A project's invoice stays the project's, and once cancelled its acceptances are gone.
+            "owner_id"   => $ofProject ? ["required", Rule::in([$invoice->owner_id])] : "required",
+            "owner_type" => ["required", Rule::in($ofProject ? ["project"] : ["patient", "referrer"])],
+            "status"     => [
+                "required",
+                $ofProject && $invoice->status === InvoiceStatus::CANCELED->value
+                    ? Rule::in([InvoiceStatus::CANCELED->value])
+                    : Rule::enum(InvoiceStatus::class),
+            ],
 
             "subject"              => ["nullable", "array"],
             "subject.title"        => ["nullable", "string", "max:255"],

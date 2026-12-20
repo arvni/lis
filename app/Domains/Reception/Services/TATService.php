@@ -43,6 +43,7 @@ class TATService
 
     // ── Base acceptance query ─────────────────────────────────────────────────
     // An acceptance is "active" for TAT purposes when:
+    //   • not in a project (project work has no TAT)
     //   • not waiting for pooling
     //   • not in reported / cancelled status
     //   • has at least one unreported non-SERVICE item
@@ -53,6 +54,7 @@ class TATService
     private function buildBaseQuery(array $filters, bool $waitingForPooling = false): Builder
     {
         $query = Acceptance::query()
+            ->whereNull('project_id')
             ->where('waiting_for_pooling', $waitingForPooling)
             ->whereNotIn('status', [
                 AcceptanceStatus::REPORTED->value,
@@ -239,6 +241,7 @@ class TATService
             ->join('acceptances', 'acceptances.id', '=', 'acceptance_items.acceptance_id')
             ->whereNull('acceptance_items.deleted_at')
             ->whereNull('acceptances.deleted_at')
+            ->whereNull('acceptances.project_id')
             ->whereNotNull('reports.published_at')
             ->where('tests.type', '!=', TestType::SERVICE->value)
             ->where('acceptances.waiting_for_pooling', false)
@@ -311,7 +314,7 @@ class TATService
     {
         $items = AcceptanceItem::query()
             ->whereHas('report')
-            ->whereHas('acceptance', fn($q) => $q->where('waiting_for_pooling', false))
+            ->whereHas('acceptance', fn($q) => $q->whereNull('project_id')->where('waiting_for_pooling', false))
             ->whereHas('test', fn($q) => $q->where('type', '!=', TestType::SERVICE->value))
             ->whereBetween('created_at', [$from, $to])
             ->with([

@@ -31,6 +31,7 @@ const Add = ({ patient, canAddPrescription, maxDiscount }) => {
             tests: [],
         },
         referrer: '',
+        project: null,
         referenceCode: '',
         prescription: null,
         referred: false,

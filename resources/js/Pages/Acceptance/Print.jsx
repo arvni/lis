@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import OptimizedInvoiceReceipt from './Components/InvoiceReceipt';
+import { isBilledOnProject } from './Components/InvoiceReceipt/helpers';
 import {
     Box,
     Button,
@@ -144,11 +145,13 @@ const OptimizedPrint = ({ acceptance }) => {
             0,
         ) || 0);
 
-    const totalPayment =
-        acceptance?.invoice?.payments?.reduce(
-            (sum, payment) => sum + parseFloat(payment.price || 0),
-            0,
-        ) || 0;
+    const billedOnProject = isBilledOnProject(acceptance);
+    const totalPayment = billedOnProject
+        ? 0
+        : acceptance?.invoice?.payments?.reduce(
+              (sum, payment) => sum + parseFloat(payment.price || 0),
+              0,
+          ) || 0;
 
     const finalTotal = subtotal - totalPayment - totalDiscount;
 
@@ -209,7 +212,8 @@ const OptimizedPrint = ({ acceptance }) => {
                                     , Paid: <strong>OMR {totalPayment.toFixed(2)}</strong>
                                 </>
                             )}
-                            {finalTotal > 0 && (
+                            {billedOnProject && ', billed through its project'}
+                            {!billedOnProject && finalTotal > 0 && (
                                 <>
                                     , Balance: <strong>OMR {finalTotal.toFixed(2)}</strong>
                                 </>

@@ -34,13 +34,21 @@ const OwnerFilter = ({ ownerType, ownerObject, onOwnerTypeChange, onOwnerChange 
                     </MenuItem>
                     <MenuItem value="referrer">Referrer</MenuItem>
                     <MenuItem value="patient">Patient</MenuItem>
+                    <MenuItem value="project">Project</MenuItem>
                 </Select>
             </FormControl>
         </Grid>
 
         {/* Owner (Referrer/Patient) Filter */}
         <Grid size={{ xs: 12, md: 6 }}>
-            {ownerType ? (
+            {ownerType === 'project' ? (
+                <TextField
+                    fullWidth
+                    label="Select Owner"
+                    disabled
+                    helperText="Use the search field to find a project by its name"
+                />
+            ) : ownerType ? (
                 <SelectSearch
                     key={ownerType}
                     fullWidth

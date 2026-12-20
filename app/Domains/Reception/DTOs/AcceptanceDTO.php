@@ -24,6 +24,8 @@ class AcceptanceDTO
         public ?int              $samplerId = null,
         public bool              $waitingForPooling = false,
         public ?string           $howFoundUs = null,
+        /** Applied through the project rules, never written straight to the row. */
+        public ?int              $projectId = null,
 
     )
     {
@@ -96,6 +98,7 @@ class AcceptanceDTO
             $samplerId,
             $waitingForPooling,
             $howFoundUs,
+            isset($data['project']['id']) ? (int) $data['project']['id'] : null,
         );
 
     }

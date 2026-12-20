@@ -70,7 +70,9 @@ class StatementRepository
         $statement->load([
             'referrer',
             'invoices' => function ($query) use ($reportDateSubquery) {
-                $query->with([
+                $query->withCount('acceptances')->with([
+                    'owner',
+                    'acceptances:id,invoice_id,status',
                     'acceptance' => fn ($q) => $q->with('patient')->addSelect(['report_date' => $reportDateSubquery]),
                     'acceptanceItems.test',
                     'acceptanceItems.report:id,published_at,acceptance_item_id',
@@ -111,7 +113,7 @@ class StatementRepository
 
     /**
      * Per-acceptance report date: the latest turnaround-time-adjusted due date
-     * across the acceptance's items (skipping weekends).
+     * across the acceptance's items (skipping weekends). NULL in a project, which has no TAT.
      */
     private function reportDateSubquery(): QueryBuilder
     {
@@ -119,7 +121,8 @@ class StatementRepository
             ->join('method_tests', 'method_tests.id', '=', 'acceptance_items.method_test_id')
             ->join('methods', 'methods.id', '=', 'method_tests.method_id')
             ->selectRaw('MAX(DATE_ADD(acceptance_items.created_at, INTERVAL methods.turnaround_time + 2 * FLOOR((methods.turnaround_time + WEEKDAY(acceptance_items.created_at)) / 5) DAY))')
-            ->whereColumn('acceptance_items.acceptance_id', 'acceptances.id');
+            ->whereColumn('acceptance_items.acceptance_id', 'acceptances.id')
+            ->whereNull('acceptances.project_id');
     }
 
     /**

@@ -1,7 +1,14 @@
-import { Box, Tooltip } from '@mui/material';
+import { Box, Chip, Tooltip } from '@mui/material';
 import Button from '@mui/material/Button';
 import { Link } from '@inertiajs/react';
-import { AssignmentInd, Print, PlaylistAddCheck, ReceiptLong, Science } from '@mui/icons-material';
+import {
+    AccountTree,
+    AssignmentInd,
+    Print,
+    PlaylistAddCheck,
+    ReceiptLong,
+    Science,
+} from '@mui/icons-material';
 import { BarcodeIcon } from 'lucide-react';
 
 const QuickActions = ({
@@ -11,6 +18,7 @@ const QuickActions = ({
     canViewFinancials = false,
     invoiceId = null,
     referrerOrders = [],
+    project = null,
 }) => (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
         {/* The receipt prints prices and payments, so the button follows the
@@ -76,6 +84,21 @@ const QuickActions = ({
                 </Button>
             </Tooltip>
         )}
+        {project &&
+            (project.canView ? (
+                <Tooltip title="Open Project">
+                    <Button
+                        variant="outlined"
+                        startIcon={<AccountTree />}
+                        href={route('projects.show', project.id)}
+                        component={Link}
+                    >
+                        Project: {project.name}
+                    </Button>
+                </Tooltip>
+            ) : (
+                <Chip icon={<AccountTree />} label={`Project: ${project.name}`} />
+            ))}
         {referrerOrders.map((order) => (
             <Tooltip
                 key={order.id}

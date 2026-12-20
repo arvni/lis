@@ -17,7 +17,7 @@ import {
     alpha,
     useTheme,
 } from '@mui/material';
-import { Business, Close, Person, ReceiptLong, Save } from '@mui/icons-material';
+import { AccountTree, Business, Close, Person, ReceiptLong, Save } from '@mui/icons-material';
 import { router } from '@inertiajs/react';
 import InvoiceItemsField from '@/Pages/Invoice/Components/InvoiceItemsField.jsx';
 import InvoicePaymentManager from '@/Pages/Invoice/Components/InvoicePaymentManager.jsx';
@@ -127,8 +127,12 @@ const InvoiceEditForm = ({ invoice, open, onClose, onSubmit, onChange }) => {
     );
     const balance = totals.net - paidSum;
 
-    const patient = formData.acceptance?.patient || formData.patient;
-    const referrer = formData.referrer;
+    // A project's invoice covers many patients and is always billed to the project's referrer.
+    const ofProject = formData.owner_type === 'project';
+    const project = ofProject ? formData.owner : null;
+    const patient = ofProject ? null : formData.acceptance?.patient || formData.patient;
+    const referrer = ofProject ? project?.referrer : formData.referrer;
+    const billsReferrer = ofProject || formData.owner_type === 'referrer';
     const ownerAvailable = {
         patient: Boolean(formData.patient),
         referrer: Boolean(formData.referrer),
@@ -136,7 +140,7 @@ const InvoiceEditForm = ({ invoice, open, onClose, onSubmit, onChange }) => {
 
     const payers = useMemo(() => {
         const list = [];
-        if (formData.patient) {
+        if (patient && formData.patient) {
             list.push({
                 type: 'patient',
                 id: formData.patient.id,
@@ -144,16 +148,16 @@ const InvoiceEditForm = ({ invoice, open, onClose, onSubmit, onChange }) => {
                 fullName: formData.patient.fullName,
             });
         }
-        if (formData.referrer) {
+        if (referrer) {
             list.push({
                 type: 'referrer',
-                id: formData.referrer.id,
-                name: formData.referrer.fullName || formData.referrer.name,
-                fullName: formData.referrer.fullName || formData.referrer.name,
+                id: referrer.id,
+                name: referrer.fullName || referrer.name,
+                fullName: referrer.fullName || referrer.name,
             });
         }
         return list;
-    }, [formData.patient, formData.referrer]);
+    }, [patient, formData.patient, referrer]);
 
     if (!formData) return null;
 
@@ -184,7 +188,12 @@ const InvoiceEditForm = ({ invoice, open, onClose, onSubmit, onChange }) => {
                                 ? `Invoice #${formData.invoiceNo || formData.id}`
                                 : 'New Invoice'}
                         </Typography>
-                        {formData.acceptance?.id && (
+                        {ofProject && (
+                            <Typography variant="caption" color="text.secondary">
+                                Project {project?.name}
+                            </Typography>
+                        )}
+                        {!ofProject && formData.acceptance?.id && (
                             <Typography variant="caption" color="text.secondary">
                                 Acceptance #{formData.acceptance.id}
                                 {formData.created_at &&
@@ -219,46 +228,50 @@ const InvoiceEditForm = ({ invoice, open, onClose, onSubmit, onChange }) => {
                         <Grid size={{ xs: 12, md: 6 }}>
                             <PartyCard
                                 title="Bill To"
-                                icon={
-                                    formData.owner_type === 'referrer' ? <Business /> : <Person />
-                                }
-                                color={formData.owner_type === 'referrer' ? 'secondary' : 'primary'}
+                                icon={billsReferrer ? <Business /> : <Person />}
+                                color={billsReferrer ? 'secondary' : 'primary'}
                                 name={
-                                    formData.owner_type === 'referrer'
+                                    billsReferrer
                                         ? referrer?.fullName || referrer?.name
                                         : patient?.fullName
                                 }
                                 lines={[
                                     {
                                         label: 'Type',
-                                        value:
-                                            formData.owner_type === 'referrer'
-                                                ? 'Referrer'
-                                                : 'Patient',
+                                        value: billsReferrer ? 'Referrer' : 'Patient',
                                     },
                                     {
                                         label: 'ID',
-                                        value:
-                                            formData.owner_type === 'referrer'
-                                                ? referrer?.id
-                                                : patient?.idNo,
+                                        value: billsReferrer ? referrer?.id : patient?.idNo,
                                     },
                                     { label: 'Phone', value: patient?.phone },
                                 ]}
                             />
                         </Grid>
                         <Grid size={{ xs: 12, md: 6 }}>
-                            <PartyCard
-                                title="Patient"
-                                icon={<Person />}
-                                color="primary"
-                                name={patient?.fullName}
-                                lines={[
-                                    { label: 'ID', value: patient?.idNo },
-                                    { label: 'Phone', value: patient?.phone },
-                                    { label: 'Nationality', value: patient?.nationality },
-                                ]}
-                            />
+                            {ofProject ? (
+                                <PartyCard
+                                    title="Project"
+                                    icon={<AccountTree />}
+                                    color="primary"
+                                    name={project?.name}
+                                    lines={[
+                                        { label: 'Reference no.', value: project?.reference_no },
+                                    ]}
+                                />
+                            ) : (
+                                <PartyCard
+                                    title="Patient"
+                                    icon={<Person />}
+                                    color="primary"
+                                    name={patient?.fullName}
+                                    lines={[
+                                        { label: 'ID', value: patient?.idNo },
+                                        { label: 'Phone', value: patient?.phone },
+                                        { label: 'Nationality', value: patient?.nationality },
+                                    ]}
+                                />
+                            )}
                         </Grid>
                     </Grid>
 

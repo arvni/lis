@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { Head, usePage, router, useForm } from '@inertiajs/react';
+import { Head, Link, usePage, router, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import { Box, Typography, Chip, Button, Alert } from '@mui/material';
 import { CheckCircle, AttachMoney, Receipt, Edit, Add, MoneyOff } from '@mui/icons-material';
@@ -213,7 +213,21 @@ const FinancialCheck = () => {
                     const isProcessing = processingAcceptances.has(params.row.id);
                     const hasInvoice = !!params.row.invoice;
 
-                    if (!hasInvoice) {
+                    if (!hasInvoice && params.row.project_id) {
+                        // A project's acceptances are invoiced together, from its page
+                        actions.push(
+                            <Button
+                                key={`project-${params.row.id}`}
+                                variant="outlined"
+                                size="small"
+                                component={Link}
+                                href={route('projects.show', params.row.project_id)}
+                                sx={{ mr: 1 }}
+                            >
+                                Project
+                            </Button>,
+                        );
+                    } else if (!hasInvoice) {
                         // Create Invoice button
                         actions.push(
                             <Button

@@ -23,6 +23,7 @@ use App\Domains\Reception\Exceptions\AcceptanceItemTestNotChangeableException;
 use App\Domains\Reception\Exceptions\AcceptanceNotDeletableException;
 use App\Domains\Reception\Exceptions\AcceptanceNotDeletedException;
 use App\Domains\Reception\Exceptions\AcceptanceNotFinanciallyApprovableException;
+use App\Domains\Reception\Exceptions\AcceptanceReferrerLockedByProjectException;
 use App\Domains\Reception\Models\Acceptance;
 use App\Domains\Reception\Models\AcceptanceItem;
 use App\Domains\Reception\Models\Patient;
@@ -203,6 +204,10 @@ class AcceptanceService
                 }
             }
 
+            if ($acceptanceDTO->projectId) {
+                $this->billingAdapter->changeAcceptanceProject($acceptance, $acceptanceDTO->projectId);
+            }
+
             return $acceptance;
         });
     }
@@ -252,6 +257,7 @@ class AcceptanceService
             'consultation.consultant',
             'doctor',
             'referrer',
+            'project:id,name,status,referrer_id',
             'referrerOrders',
             'samples.sampleType',
             'acceptor',
@@ -278,7 +284,9 @@ class AcceptanceService
         // the real status once the update lands (see below).
         $wasWaitingForPooling = (bool) $acceptance->waiting_for_pooling;
 
-        return DB::transaction(function () use ($acceptance, $acceptanceDTO, $step, $wasWaitingForPooling): Acceptance {
+        $changesProject = array_key_exists('project', $data);
+
+        return DB::transaction(function () use ($acceptance, $acceptanceDTO, $step, $wasWaitingForPooling, $changesProject): Acceptance {
             switch ($step) {
                 case 0: // Patient Information
                     // Update only step information
@@ -300,7 +308,7 @@ class AcceptanceService
 
                 case 2: // Doctor & Referral
                     // Process data for doctor and referral only
-                    $this->processDoctorReferralData($acceptance, $acceptanceDTO);
+                    $this->processDoctorReferralData($acceptance, $acceptanceDTO, $changesProject);
                     break;
 
                 case 3: // Tests Selection
@@ -349,8 +357,19 @@ class AcceptanceService
     /**
      * Process and update doctor and referral information
      */
-    private function processDoctorReferralData(Acceptance $acceptance, AcceptanceDTO $acceptanceDTO): void
+    private function processDoctorReferralData(Acceptance $acceptance, AcceptanceDTO $acceptanceDTO, bool $changesProject): void
     {
+        $projectId = $changesProject ? $acceptanceDTO->projectId : $acceptance->project_id;
+        $changesReferrer = isset($acceptanceDTO->referrerId) && $acceptanceDTO->referrerId !== $acceptance->referrer_id;
+
+        // Out of the old project before the referrer changes, into the new one after: a project
+        // only holds acceptances of its own referrer.
+        if ($acceptance->project_id && $projectId !== $acceptance->project_id) {
+            $this->billingAdapter->changeAcceptanceProject($acceptance, null);
+        } elseif ($acceptance->project_id && $changesReferrer) {
+            throw new AcceptanceReferrerLockedByProjectException;
+        }
+
         // Process doctor data
         if (isset($acceptanceDTO->doctor) && ! empty($acceptanceDTO->doctor['name'])) {
             if (! isset($acceptanceDTO->doctor['id'])) {
@@ -376,6 +395,10 @@ class AcceptanceService
 
         // Update using repository - only doctor and referral fields
         $this->acceptanceRepository->updateAcceptance($acceptance, $updateData);
+
+        if ($projectId !== $acceptance->project_id) {
+            $this->billingAdapter->changeAcceptanceProject($acceptance, $projectId);
+        }
     }
 
     /**
@@ -571,13 +594,15 @@ class AcceptanceService
             throw new AcceptanceNotDeletableException($acceptance->status);
         }
 
+        $this->billingAdapter->assertCanLeaveProjectInvoice($acceptance);
+
         $invoiceId = $acceptance->invoice_id;
         $this->acceptanceRepository->deleteAcceptance($acceptance);
 
         AcceptanceCardReleasedEvent::dispatch($acceptance->id, 'Acceptance deleted');
 
         if ($invoiceId) {
-            AcceptanceDeletedEvent::dispatch($invoiceId);
+            AcceptanceDeletedEvent::dispatch($invoiceId, $acceptance->id);
         }
     }
 
@@ -875,6 +900,8 @@ class AcceptanceService
 
     public function cancelAcceptance(Acceptance $acceptance): void
     {
+        $this->billingAdapter->assertCanLeaveProjectInvoice($acceptance);
+
         // The AcceptanceCancelledEvent listener cancels the invoice with a
         // synchronous DB write, so the dispatch belongs inside the transaction.
         DB::transaction(function () use ($acceptance): void {
@@ -884,7 +911,7 @@ class AcceptanceService
             $acceptance->acceptanceItemStates()->update(['status' => AcceptanceItemStateStatus::REJECTED]);
             AcceptanceCardReleasedEvent::dispatch($acceptance->id, 'Acceptance cancelled');
             if ($acceptance->invoice_id) {
-                AcceptanceCancelledEvent::dispatch($acceptance->invoice_id);
+                AcceptanceCancelledEvent::dispatch($acceptance->invoice_id, $acceptance->id);
             }
         });
     }

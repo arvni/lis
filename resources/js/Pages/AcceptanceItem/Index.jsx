@@ -192,8 +192,12 @@ const StatisticsIndex = () => {
             display: 'flex',
             flex: 0.35,
             sortable: false,
-            valueGetter: (value, row) => addWorkingDays(row.created_at, row.method_turnaround_time),
-            renderCell: ({ value }) => (value ? formatDate(value) : '—'),
+            // Tests in a project don't follow TAT, so they have no report date.
+            valueGetter: (value, row) =>
+                row.acceptance_project_id
+                    ? null
+                    : addWorkingDays(row.created_at, row.method_turnaround_time),
+            renderCell: ({ value }) => (value ? formatDate(value) : 'N/A'),
         },
         {
             field: 'action',

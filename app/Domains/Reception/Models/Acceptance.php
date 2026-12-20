@@ -5,6 +5,7 @@ namespace App\Domains\Reception\Models;
 use App\Domains\Billing\Models\DiscountCard;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\Project;
 use App\Domains\Consultation\Models\Consultation;
 use App\Domains\Document\Models\Document;
 use App\Domains\Laboratory\Models\Doctor;
@@ -32,6 +33,7 @@ use Staudenmeir\EloquentHasManyDeep\HasRelationships;
  * @property int|null $consultation_id
  * @property int|null $doctor_id
  * @property int|null $invoice_id
+ * @property int|null $project_id
  * @property int $patient_id
  * @property int|null $referrer_id
  * @property int|null $discount_card_id
@@ -72,6 +74,7 @@ class Acceptance extends Model
         'waiting_for_pooling',
         'pooling_ended_at',
         'invoice_id',
+        'project_id',
         'referrer_id',
         'discount_card_id',
         'sampler_id',
@@ -138,6 +141,12 @@ class Acceptance extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** @return BelongsTo<Project, $this> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /** @return HasManyThrough<Payment, Invoice, $this> */
@@ -243,13 +252,19 @@ class Acceptance extends Model
         );
     }
 
-    // In your Acceptance model
-    /** @return HasOne<AcceptanceItem, $this> */
+    /**
+     * When the report is due. An acceptance in a project has no due date: it doesn't follow TAT.
+     *
+     * @return HasOne<AcceptanceItem, $this>
+     */
     public function reportDate(): HasOne
     {
         return $this->hasOne(AcceptanceItem::class)
             ->join('method_tests', 'method_tests.id', '=', 'acceptance_items.method_test_id')
             ->join('methods', 'methods.id', '=', 'method_tests.method_id')
+            ->whereNotExists(fn ($q) => $q->from('acceptances')
+                ->whereColumn('acceptances.id', 'acceptance_items.acceptance_id')
+                ->whereNotNull('acceptances.project_id'))
             ->selectRaw('acceptance_items.acceptance_id, MAX(DATE_ADD(acceptance_items.created_at, INTERVAL methods.turnaround_time + 2 * FLOOR((methods.turnaround_time + WEEKDAY(acceptance_items.created_at)) / 5) DAY)) as report_date')
             ->groupBy('acceptance_items.acceptance_id')
             ->withDefault(['report_date' => null]);

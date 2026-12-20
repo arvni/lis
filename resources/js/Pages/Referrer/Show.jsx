@@ -207,6 +207,31 @@ const Show = ({ referrer, success, status, errors }) => {
         [],
     );
 
+    const projectColumns = useMemo(
+        () => [
+            { field: 'name', headerName: 'Project', flex: 1, minWidth: 200 },
+            { field: 'status', headerName: 'Status', width: 130 },
+            { field: 'acceptances_count', headerName: 'Acceptances', type: 'number', width: 130 },
+            {
+                field: 'project_action',
+                headerName: 'Action',
+                width: 90,
+                sortable: false,
+                renderCell: ({ row }) => (
+                    <a
+                        href={route('projects.show', row.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${row.name}`}
+                    >
+                        <RemoveRedEye />
+                    </a>
+                ),
+            },
+        ],
+        [],
+    );
+
     const invoiceColumns = useMemo(
         () => [
             {
@@ -376,6 +401,7 @@ const Show = ({ referrer, success, status, errors }) => {
                         <Tab label="Referrer Orders" value="4" />
                         <Tab label="Collect Requests" value="5" />
                         <Tab label="Order Materials" value="6" />
+                        <Tab label="Projects" value="7" />
                     </TabList>
                 </Box>
                 <TabPanel value="1">
@@ -431,6 +457,17 @@ const Show = ({ referrer, success, status, errors }) => {
                         columns={orderMaterialColumns}
                         defaultExpanded
                         loadMoreLink={route('orderMaterials.index', {
+                            filters: { referrer_id: referrer.id },
+                        })}
+                    />
+                </TabPanel>
+                <TabPanel value="7">
+                    <LoadMore
+                        title="Projects"
+                        items={referrer.projects ?? []}
+                        columns={projectColumns}
+                        defaultExpanded
+                        loadMoreLink={route('projects.index', {
                             filters: { referrer_id: referrer.id },
                         })}
                     />

@@ -128,6 +128,7 @@ class AcceptanceController extends Controller
             $validatedData['acceptanceItems'] ?? [],
             AcceptanceStatus::PENDING,
             $validatedData['out_patient'] ?? false,
+            projectId: isset($validatedData['project']['id']) ? (int) $validatedData['project']['id'] : null,
         );
         $acceptance = $this->acceptanceService->storeAcceptance($acceptanceDto);
 
@@ -250,6 +251,11 @@ class AcceptanceController extends Controller
             'referrerId' => $acceptance->referrer && Gate::allows('view', $acceptance->referrer)
                 ? $acceptance->referrer->id
                 : null,
+            'project' => $acceptance->project ? [
+                'id' => $acceptance->project->id,
+                'name' => $acceptance->project->name,
+                'canView' => Gate::allows('view', $acceptance->project),
+            ] : null,
             'referrerOrders' => $acceptance->referrerOrders
                 ->filter(fn ($order) => Gate::allows('view', $order))
                 ->map(fn ($order) => [
@@ -336,7 +342,7 @@ class AcceptanceController extends Controller
                     }
                     if (isset($updatedAcceptance->howReport['sendToReferrer']) && ($updatedAcceptance->howReport['sendToReferrer'])) {
                         $updatedAcceptance->loadMissing('referrer', 'reportDate');
-                        $updatedAcceptance->referrer->notify(new WelcomeNotification($updatedAcceptance, $updatedAcceptance->reportDate->report_date));
+                        $updatedAcceptance->referrer->notify(new WelcomeNotification($updatedAcceptance, $updatedAcceptance->reportDate?->report_date));
                     }
                 }
 

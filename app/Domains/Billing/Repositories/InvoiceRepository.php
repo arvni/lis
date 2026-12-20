@@ -13,6 +13,7 @@ use App\Domains\Shared\Traits\LogsUserActivity;
 use App\Domains\Billing\Enums\InvoiceItemKind;
 use App\Domains\Billing\Enums\InvoiceStatus;
 use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\Project;
 use App\Domains\Billing\Models\Statement;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -85,12 +86,47 @@ class InvoiceRepository
         });
     }
 
+    /** @return Collection<int, Invoice> */
+    public function listProjectInvoices(int $projectId): Collection
+    {
+        return $this->applyQuery()
+            ->where('invoices.owner_type', 'project')
+            ->where('invoices.owner_id', $projectId)
+            ->orderByDesc('invoices.id')
+            ->get();
+    }
+
+    /**
+     * Invoices billed to the referrer, directly or through one of its projects.
+     *
+     * @return Collection<int, Invoice>
+     */
+    public function latestForReferrer(int $referrerId, int $limit): Collection
+    {
+        return Invoice::query()
+            ->where(fn(Builder $q) => $q->where('owner_type', 'referrer')->where('owner_id', $referrerId))
+            ->orWhereHasMorph('owner', [Project::class], fn(Builder $q) => $q->where('referrer_id', $referrerId))
+            ->latest()
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Remove every line of one acceptance, the ones finance edited or deleted included. They are
+     * unlocked first: a locked deleted line would keep the test off if the acceptance came back.
+     */
+    public function removeAcceptanceItems(Invoice $invoice, int $acceptanceId): void
+    {
+        $invoice->invoiceItems()->withTrashed()->where('acceptance_id', $acceptanceId)->update(['locked_at' => null]);
+        $invoice->invoiceItems()->where('acceptance_id', $acceptanceId)->delete();
+    }
+
     /**
      * @return Collection<int, Invoice>
      */
     public function listReferrerInvoicesForStatement(int $referrerId, ?string $month = null): Collection
     {
-        $query = $this->applyQuery(['acceptance.patient'])
+        $query = $this->applyQuery(['acceptance.patient', 'owner'])
             ->whereNull('invoices.statement_id')
             // A cancelled invoice bills nobody, so it must never reach a statement.
             ->where('invoices.status', '!=', InvoiceStatus::CANCELED->value)
@@ -146,7 +182,10 @@ class InvoiceRepository
 
         // Search filter
         if (isset($filters["search"]))
-            $query->search($filters["search"] ?? "");
+            $query->where(fn(Builder $q) => $q
+                ->search($filters["search"] ?? "")
+                ->orWhereHasMorph("owner", [Project::class], fn(Builder $project) => $project
+                    ->where("name", "like", "%{$filters["search"]}%")));
 
         // Invoice number filter (computed column)
         if (!empty($filters["invoice_no"]))

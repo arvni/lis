@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 
 namespace App\Domains\Reception\Events;
 
@@ -11,16 +13,7 @@ class AcceptanceDeletedEvent
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-   public int $invoiceId;
-
-
-
-    /**
-     * Create a new event instance.
-     */
-    public function __construct(int $invoiceId)
+    public function __construct(public int $invoiceId, public ?int $acceptanceId = null)
     {
-        $this->invoiceId = $invoiceId;
     }
-
 }

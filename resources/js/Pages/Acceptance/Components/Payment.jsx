@@ -22,6 +22,7 @@ import PaymentSummary from './Payment/PaymentSummary';
 import PaymentsTable from './Payment/PaymentsTable';
 import NoInvoiceView from './Payment/NoInvoiceView';
 import ActionButtons from './Payment/ActionButtons';
+import ProjectBilling from './Payment/ProjectBilling';
 
 /**
  * Improved Payment Component
@@ -37,7 +38,10 @@ const PaymentComponent = ({
     handleChange,
     data,
     defaultExpanded = true,
+    project = null,
 }) => {
+    // Money on a project's invoice pays for all its acceptances, so it is taken on the invoice.
+    const onProjectInvoice = invoice?.owner_type === 'project';
     const { enqueueSnackbar } = useSnackbar();
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -207,7 +211,7 @@ const PaymentComponent = ({
                             Payment Information
                         </Typography>
 
-                        {invoice && (
+                        {invoice && !onProjectInvoice && (
                             <Chip
                                 label={payableAmount > 0 ? 'Payment Pending' : 'Fully Paid'}
                                 color={payableAmount > 0 ? 'warning' : 'success'}
@@ -221,7 +225,9 @@ const PaymentComponent = ({
                 <Divider />
 
                 <AccordionDetails>
-                    {invoice ? (
+                    {onProjectInvoice || (!invoice && project) ? (
+                        <ProjectBilling project={project} invoice={invoice} amount={totalSum} />
+                    ) : invoice ? (
                         <>
                             <PaymentSummary
                                 totalSum={totalSum}

@@ -113,9 +113,14 @@ class BillingDashboardService
             ->whereBetween('invoices.created_at', [$from, $to]);
 
         if (!empty($filters['referrer_id'])) {
-            $q->join('acceptances', 'acceptances.invoice_id', '=', 'invoices.id')
-              ->whereNull('acceptances.deleted_at')
-              ->where('acceptances.referrer_id', $filters['referrer_id']);
+            // Not a join: a project's invoice has several acceptances and would count its payments
+            // once for each of them.
+            $q->whereExists(fn ($sub) => $sub
+                ->from('acceptances')
+                ->whereColumn('acceptances.invoice_id', 'invoices.id')
+                ->whereNull('acceptances.deleted_at')
+                ->where('acceptances.referrer_id', $filters['referrer_id'])
+            );
         }
 
         return $q;

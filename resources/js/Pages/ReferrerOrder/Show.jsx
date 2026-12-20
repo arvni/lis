@@ -83,6 +83,7 @@ const Show = ({ referrerOrder, errors = {} }) => {
             out_patient: data.out_patient,
             howReport: data.howReport,
             existing_acceptance_id: data.existing_acceptance_id,
+            project: data.project?.id ? { id: data.project.id } : null,
             acceptanceItems: {
                 tests: (data.acceptanceItems?.tests || []).map(cleanAcceptanceItem),
                 panels: (data.acceptanceItems?.panels || []).map((panel) => ({

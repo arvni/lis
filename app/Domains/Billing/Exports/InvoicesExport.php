@@ -64,7 +64,7 @@ class InvoicesExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
     public function styles(Worksheet $sheet): array
     {
         // Calculate the last column dynamically
-        $totalColumns = 19 + count($this->dynamicColumns); // 19 base columns + dynamic columns
+        $totalColumns = count($this->headings());
         $lastColumn = Coordinate::stringFromColumnIndex($totalColumns);
         $sheet->setAutoFilter("A1:{$lastColumn}1");
 
@@ -106,7 +106,8 @@ class InvoicesExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
                 $invoice->invoiceNo,
                 optional($invoice->statement)->no ?? '',
                 (string) optional($patient)->fullName,
-                (string) optional($invoice->owner)->fullName,
+                // Who pays: for a project's invoice that is its referrer.
+                (string) optional($invoice->project()->referrer ?? $invoice->owner)->fullName,
                 $item->title,
                 (string) optional($this->methodFor($item))->name,
                 "$price",
@@ -121,6 +122,7 @@ class InvoicesExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
                 ucfirst((string) optional($patient)->gender),
                 optional($patient)->age,
                 ucfirst((string) optional(optional($invoice->payments)[0])->paymentMethod?->value),
+                (string) $invoice->project()?->name,
             ];
 
             // Add dynamic columns from the invoice item's customParameters
@@ -193,6 +195,7 @@ class InvoicesExport implements FromCollection, ShouldAutoSize, WithHeadings, Wi
             'Gender',
             'Age',
             'Payment Method',
+            'Project',
         ];
 
         // Add dynamic column headings

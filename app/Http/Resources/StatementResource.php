@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
@@ -19,7 +21,8 @@ class StatementResource extends JsonResource
     {
         return [
             ... parent::toArray($request),
-            "invoices" => $this->acceptances->map(fn($item) => $item->invoice),
+            // A project's invoice comes up once per acceptance on it.
+            "invoices" => $this->acceptances->map(fn($item) => $item->invoice)->unique("id")->values(),
             "referrer" => ["id" => $this->referrer_id, "name" => $this->referrer?->fullName]
         ];
     }

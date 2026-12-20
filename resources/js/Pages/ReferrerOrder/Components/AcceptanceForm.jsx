@@ -37,10 +37,11 @@ const Transition = React.forwardRef(function Transition(props, ref) {
 });
 
 import TestsSection from '@/Pages/Acceptance/Components/TestsSection';
+import ProjectSelect from '@/Pages/Acceptance/Components/ProjectSelect';
 import useAcceptanceFormState from '@/Pages/Acceptance/Components/hooks/useAcceptanceFormState.js';
 
 // Report Section Component
-const ReportSection = ({ data, errors, onChange }) => {
+const ReportSection = ({ data, errors, onChange, isPoolingMode }) => {
     return (
         <Box sx={{ p: 2 }}>
             <Grid container spacing={3}>
@@ -57,6 +58,18 @@ const ReportSection = ({ data, errors, onChange }) => {
                         label="Out Patient"
                     />
                 </Grid>
+
+                {/* Pooling adds tests to an acceptance that already has (or lacks) a project */}
+                {!isPoolingMode && data?.referrer?.id && (
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <ProjectSelect
+                            referrerId={data.referrer.id}
+                            value={data.project}
+                            onChange={(value) => onChange('project', value)}
+                            error={errors?.project || errors?.['project.id']}
+                        />
+                    </Grid>
+                )}
 
                 {/* Send to Referrer option for referred patients */}
                 {
@@ -178,6 +191,7 @@ const AcceptanceFormDialog = ({
                         data={data}
                         errors={errors}
                         onChange={handlers.handleFormChange}
+                        isPoolingMode={isPoolingMode}
                     />
                 );
             case 2:
@@ -205,6 +219,11 @@ const AcceptanceFormDialog = ({
                                 <Typography variant="body2">
                                     Out Patient: {data.out_patient ? 'Yes' : 'No'}
                                 </Typography>
+                                {data.project && (
+                                    <Typography variant="body2">
+                                        Project: {data.project.name}
+                                    </Typography>
+                                )}
                             </Box>
                         </Paper>
                     </Box>

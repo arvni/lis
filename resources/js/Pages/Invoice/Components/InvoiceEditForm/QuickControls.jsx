@@ -24,6 +24,9 @@ const QuickControls = ({ formData, errors, ownerAvailable, onOwnerChange, onStat
                 >
                     Bill to
                 </Typography>
+                {formData.owner_type === 'project' ? (
+                    <Typography variant="body2">The project&apos;s referrer</Typography>
+                ) : (
                 <ToggleButtonGroup
                     exclusive
                     size="small"
@@ -40,6 +43,7 @@ const QuickControls = ({ formData, errors, ownerAvailable, onOwnerChange, onStat
                         Referrer
                     </ToggleButton>
                 </ToggleButtonGroup>
+                )}
                 {errors.owner_type && (
                     <Typography
                         variant="caption"

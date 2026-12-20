@@ -10,6 +10,7 @@ use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Statement;
 use App\Domains\Billing\Repositories\StatementRepository;
 use App\Domains\Reception\Enums\AcceptanceStatus;
+use App\Domains\Reception\Models\Acceptance;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -75,7 +76,7 @@ class StatementService
         $this->loadStatement($statement);
 
         return new StatementExportDTO(
-            invoicesData:  $this->prepareInvoicesData($statement->invoices),
+            invoicesData:  $this->invoiceRows($statement->invoices),
             exportOptions: $this->buildExportOptions($statement),
             filename:      $this->generateFilename($statement),
         );
@@ -108,7 +109,7 @@ class StatementService
             'customer_name'    => $statement->referrer->fullName,
             'statement_number' => $statement->no,
             'statement_date'   => Carbon::parse($statement->issue_date)->format('M d, Y'),
-            'total_samples'    => $statement->invoices->count(),
+            'total_samples'    => $statement->invoices->sum('acceptances_count'),
             'total_amount'     => $this->calculateTotalAmount($statement->invoices),
             'generated_at'     => $statement->updated_at?->format('M d, Y H:i'),
         ];
@@ -123,19 +124,26 @@ class StatementService
         );
     }
 
-    /** @param  Collection<int, Invoice>  $invoices */
-    private function prepareInvoicesData(Collection $invoices): array
+    /**
+     * One row per invoice, for the statement page and its Excel file. A project's invoice covers
+     * many patients, so its row carries the project's name and the invoice's own date.
+     *
+     * @param  Collection<int, Invoice>  $invoices
+     * @return array<int, array<string, mixed>>
+     */
+    public function invoiceRows(Collection $invoices): array
     {
         return $invoices->map(function ($invoice) {
-            $grossAmount     = $invoice->invoice_items_sum_price ?? 0;
-            $itemDiscounts   = $invoice->invoice_items_sum_discount ?? 0;
-            $invoiceDiscount = $invoice->discount ?? 0;
+            $grossAmount     = (float) ($invoice->invoice_items_sum_price ?? 0);
+            $itemDiscounts   = (float) ($invoice->invoice_items_sum_discount ?? 0);
+            $invoiceDiscount = (float) ($invoice->discount ?? 0);
+            $paid            = (float) ($invoice->payments_sum_price ?? 0);
             $netAmount       = $grossAmount - $itemDiscounts - $invoiceDiscount;
 
             return [
                 'invoice_no'       => $invoice->invoice_no,
-                'acceptance_date'  => $this->formatDate($invoice->acceptance->created_at),
-                'patient_name'     => $invoice->acceptance->patient->fullName ?? 'N/A',
+                'acceptance_date'  => $this->formatDate($invoice->isProjectOwned() ? $invoice->created_at : $invoice->acceptance?->created_at),
+                'patient_name'     => $invoice->project()->name ?? $invoice->acceptance->patient->fullName ?? 'N/A',
                 'test_codes'       => $this->getTestCodes($invoice->acceptanceItems),
                 'test_names'       => $this->getTestNames($invoice->acceptanceItems),
                 'gross_amount'     => $grossAmount,
@@ -143,8 +151,8 @@ class StatementService
                 'invoice_discount' => $invoiceDiscount,
                 'net_amount'       => $netAmount,
                 'reported_at'      => $this->getReportedDate($invoice),
-                'payment_received' => $invoice->payments_sum_price ?? 0,
-                'balance'          => $netAmount - ($invoice->payments_sum_price ?? 0),
+                'payment_received' => $paid,
+                'balance'          => $netAmount - $paid,
             ];
         })->toArray();
     }
@@ -161,7 +169,16 @@ class StatementService
 
     private function getReportedDate(Invoice $invoice): string
     {
+        // Only reported once every acceptance on the invoice is.
+        if ($invoice->acceptances->contains(fn (Acceptance $a) => $a->status !== AcceptanceStatus::REPORTED)
+            && $invoice->isProjectOwned()) {
+            return 'Pending';
+        }
+
         $acceptance = $invoice->acceptance;
+        if (! $acceptance) {
+            return 'N/A';
+        }
 
         if ($acceptance->status === AcceptanceStatus::REPORTED) {
             $latestPublishedAt = $invoice->acceptanceItems->pluck('report.published_at')->filter()->max();

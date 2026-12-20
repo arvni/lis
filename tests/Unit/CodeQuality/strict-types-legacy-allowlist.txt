@@ -20,12 +20,9 @@ app/Domains/Billing/Enums/InvoiceItemKind.php
 app/Domains/Billing/Enums/InvoiceStatus.php
 app/Domains/Billing/Enums/PaymentMethod.php
 app/Domains/Billing/Events/AcceptanceItemPricingEvent.php
-app/Domains/Billing/Events/InvoiceAcceptanceUpdateEvent.php
 app/Domains/Billing/Events/PaymentsAddedEvent.php
 app/Domains/Billing/Exports/InvoicesExport.php
 app/Domains/Billing/Exports/MonthlyStatementExport.php
-app/Domains/Billing/Listeners/CancelInvoiceOnAcceptanceCancelledListener.php
-app/Domains/Billing/Listeners/InvoiceAcceptanceDeletedListener.php
 app/Domains/Billing/Models/Invoice.php
 app/Domains/Billing/Models/InvoiceItem.php
 app/Domains/Billing/Models/Payment.php
@@ -37,7 +34,6 @@ app/Domains/Billing/Repositories/PaymentRepository.php
 app/Domains/Billing/Repositories/StatementRepository.php
 app/Domains/Billing/Requests/DailyCashReportRequest.php
 app/Domains/Billing/Requests/ExportInvoicesRequest.php
-app/Domains/Billing/Requests/StoreInvoiceRequest.php
 app/Domains/Billing/Requests/StorePaymentRequest.php
 app/Domains/Billing/Requests/UpdateInvoiceRequest.php
 app/Domains/Billing/Requests/UpdatePaymentRequest.php
@@ -330,8 +326,6 @@ app/Domains/Reception/Enums/AcceptancePriority.php
 app/Domains/Reception/Enums/AcceptanceStatus.php
 app/Domains/Reception/Enums/ReportApprovalAction.php
 app/Domains/Reception/Enums/ReportApprovalStatus.php
-app/Domains/Reception/Events/AcceptanceCancelledEvent.php
-app/Domains/Reception/Events/AcceptanceDeletedEvent.php
 app/Domains/Reception/Events/PatientDocumentUpdateEvent.php
 app/Domains/Reception/Events/ReportPublishedEvent.php
 app/Domains/Reception/Events/SampleCollectedEvent.php
@@ -516,7 +510,6 @@ app/Events/ReferrerOrderPatientCreated.php
 app/Http/Controllers/Api/Billing/BillingDashboardDataController.php
 app/Http/Controllers/Api/Billing/BillingTrendController.php
 app/Http/Controllers/Api/Billing/GetInvoiceController.php
-app/Http/Controllers/Api/Billing/ListReferrerInvoicesController.php
 app/Http/Controllers/Api/Laboratory/GetMethodController.php
 app/Http/Controllers/Api/Laboratory/ListActiveSectionsController.php
 app/Http/Controllers/Api/Laboratory/ListBarcodeGroupsController.php
@@ -552,7 +545,6 @@ app/Http/Controllers/Billing/ExportInvoicesController.php
 app/Http/Controllers/Billing/InvoiceController.php
 app/Http/Controllers/Billing/InvoiceItemController.php
 app/Http/Controllers/Billing/PaymentController.php
-app/Http/Controllers/Billing/ShowStatementController.php
 app/Http/Controllers/Billing/StatementController.php
 app/Http/Controllers/Billing/StatementExportController.php
 app/Http/Controllers/Consultation/BookAnAppointmentController.php
@@ -714,7 +706,6 @@ app/Http/Resources/InvoiceResource.php
 app/Http/Resources/ListResource.php
 app/Http/Resources/OrderMaterialResource.php
 app/Http/Resources/ReportResource.php
-app/Http/Resources/StatementResource.php
 app/Http/Resources/UserResource.php
 app/Listeners/SendPatientToProviderWebhook.php
 app/Notifications/Channels/OmantelIsmartSmsChannel.php
