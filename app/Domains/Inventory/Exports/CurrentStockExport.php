@@ -54,8 +54,8 @@ class CurrentStockExport implements FromCollection, ShouldAutoSize, WithHeadings
         return [
             $item->item_code,
             $item->name,
-            $item->department,
-            $item->material_type,
+            $item->department?->value,
+            $item->material_type?->value,
             $item->defaultUnit?->name,
             $qty,
             (float) $row['expired_base'],
