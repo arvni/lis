@@ -122,6 +122,61 @@ class StockLotRepository
             ->all();
     }
 
+    /**
+     * Base units on the shelf per item, store and location, split into usable
+     * and expired, for the items given. One grouped query per split; the
+     * location and store are eager-loaded on the grouped rows.
+     *
+     * @param  array<int, int>  $itemIds
+     * @return list<array{item_id: int, store: ?string, location: ?string, usable: float, expired: float}>
+     */
+    public function onHandTotalsByLocation(array $itemIds, ?int $storeId = null): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+
+        $splits = [
+            'usable' => $this->totalsByLocation(StockLot::usable(), $itemIds, $storeId),
+            'expired' => $this->totalsByLocation(StockLot::expired(), $itemIds, $storeId),
+        ];
+
+        $rows = [];
+        foreach ($splits as $split => $lots) {
+            foreach ($lots as $lot) {
+                $key = $lot->item_id.'-'.$lot->store_id.'-'.($lot->store_location_id ?? 0);
+                $row = $rows[$key] ?? [
+                    'item_id' => $lot->item_id,
+                    'store' => $lot->store?->name,
+                    'location' => $lot->location?->label,
+                    'usable' => 0.0,
+                    'expired' => 0.0,
+                ];
+                $row[$split] += (float) $lot->getAttribute('total');
+                $rows[$key] = $row;
+            }
+        }
+
+        return array_values($rows);
+    }
+
+    /**
+     * @param  Builder<StockLot>  $query
+     * @param  array<int, int>  $itemIds
+     * @return Collection<int, StockLot> one row per item, store and location, with a `total`
+     */
+    private function totalsByLocation(Builder $query, array $itemIds, ?int $storeId): Collection
+    {
+        return $query
+            ->whereIn('item_id', $itemIds)
+            ->where('quantity_base_units', '>', 0)
+            ->when($storeId, fn (Builder $q) => $q->where('store_id', $storeId))
+            ->groupBy('item_id', 'store_id', 'store_location_id')
+            ->selectRaw('item_id, store_id, store_location_id, SUM(quantity_base_units) AS total')
+            ->with(['store:id,name', 'location:id,label'])
+            ->get();
+    }
+
     public function getLotsExpiringSoon(int $days = 30): Collection
     {
         return StockLot::with(['item', 'store'])

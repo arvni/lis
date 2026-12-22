@@ -5,6 +5,7 @@ namespace App\Domains\Inventory\Services;
 use App\Domains\Inventory\Models\Item;
 use App\Domains\Inventory\Models\StockLot;
 use App\Domains\Inventory\Models\StockTransactionLine;
+use App\Domains\Inventory\Repositories\StockLotRepository;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +13,7 @@ readonly class StockCardService
 {
     public function __construct(
         private UnitConversionService $conversionService,
+        private StockLotRepository $lotRepository,
     ) {}
 
     public function getStockCard(int $itemId, ?int $storeId = null): array
@@ -164,5 +166,27 @@ readonly class StockCardService
         })
             ->when(! empty($filters['low_stock_only']), fn ($c) => $c->filter(fn ($r) => $r['is_low_stock'])->values())
             ->when(! empty($filters['expired_only']), fn ($c) => $c->filter(fn ($r) => $r['has_expired'])->values());
+    }
+
+    /**
+     * Where each item's stock sits, for the items given: one entry per store
+     * location (lots with no location share one entry), usable and expired base
+     * units apart, sorted by location label with unplaced stock last.
+     *
+     * @param  array<int, int>  $itemIds
+     * @return array<int, list<array{store: ?string, location: ?string, usable: float, expired: float}>> item id => locations
+     */
+    public function getLocationBreakdown(array $itemIds, ?int $storeId = null): array
+    {
+        return collect($this->lotRepository->onHandTotalsByLocation($itemIds, $storeId))
+            ->sortBy(fn (array $row) => [$row['location'] === null ? 1 : 0, $row['store'] ?? '', $row['location'] ?? ''])
+            ->groupBy('item_id')
+            ->map(fn ($rows) => $rows->map(fn (array $row) => [
+                'store' => $row['store'],
+                'location' => $row['location'],
+                'usable' => $row['usable'],
+                'expired' => $row['expired'],
+            ])->values()->all())
+            ->all();
     }
 }
