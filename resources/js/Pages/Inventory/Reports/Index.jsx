@@ -18,7 +18,7 @@ const REPORTS = [
     {
         value: 'current_stock',
         label: 'Current Stock',
-        desc: 'Stock on hand per item with low-stock flag.',
+        desc: 'Stock on hand per item with low-stock flag and where it is stored.',
     },
     {
         value: 'transaction_history',

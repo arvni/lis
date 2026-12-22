@@ -18,12 +18,23 @@ use Maatwebsite\Excel\Concerns\WithTitle;
  */
 class CurrentStockExport implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping, WithTitle
 {
+    /** @var array<int, list<array{store: ?string, location: ?string, usable: float, expired: float}>> */
+    private array $locations = [];
+
     public function __construct(private ?int $storeId = null) {}
 
     /** @return Collection<int, array<string, mixed>> */
     public function collection(): Collection
     {
-        return app(StockCardService::class)->getCurrentStock($this->storeId);
+        $service = app(StockCardService::class);
+        $stock = $service->getCurrentStock($this->storeId);
+
+        $this->locations = $service->getLocationBreakdown(
+            $stock->map(fn (array $row) => $row['item']->id)->all(),
+            $this->storeId,
+        );
+
+        return $stock;
     }
 
     /** @return array<int, string> */
@@ -32,7 +43,7 @@ class CurrentStockExport implements FromCollection, ShouldAutoSize, WithHeadings
         return [
             'Item Code', 'Item Name', 'Department', 'Material Type', 'Default Unit',
             'Qty (Base Units)', 'Expired (Base Units)', 'Min Stock Level',
-            'Avg Cost / Base Unit', 'Stock Value', 'Expired Value', 'Status',
+            'Avg Cost / Base Unit', 'Stock Value', 'Expired Value', 'Status', 'Locations',
         ];
     }
 
@@ -64,7 +75,37 @@ class CurrentStockExport implements FromCollection, ShouldAutoSize, WithHeadings
             $row['value'],
             $row['expired_value'],
             implode(' + ', $status),
+            $this->locationsCell($item->id),
         ];
+    }
+
+    /**
+     * Every place the item sits, e.g. "FR-A-1: 120; SH-3: 40 (+5 expired)",
+     * in base units like the quantity columns. The store is named only when
+     * the report spans every store, where labels can repeat.
+     */
+    private function locationsCell(int $itemId): string
+    {
+        return collect($this->locations[$itemId] ?? [])
+            ->map(function (array $place) {
+                $label = $place['location'] ?? 'No location';
+                if ($this->storeId === null && $place['store'] !== null) {
+                    $label = $place['store'].' / '.$label;
+                }
+
+                $text = $label.': '.$this->quantity($place['usable']);
+                if ($place['expired'] > 0) {
+                    $text .= ' (+'.$this->quantity($place['expired']).' expired)';
+                }
+
+                return $text;
+            })
+            ->implode('; ');
+    }
+
+    private function quantity(float $baseUnits): string
+    {
+        return rtrim(rtrim(number_format($baseUnits, 3, '.', ''), '0'), '.');
     }
 
     public function title(): string
